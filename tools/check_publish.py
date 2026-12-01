@@ -1,6 +1,7 @@
 """Refuse publishing files that share text with private course material or name the owner."""
 import argparse
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -44,6 +45,12 @@ def pdf_text(pdf, cache):
     return target.read_text(errors="ignore")
 
 
+def notebook_markdown(path):
+    # Code cells are skipped for the same reason .py files are: generic boilerplate matches any tool.
+    cells = json.loads(path.read_text(errors="ignore")).get("cells", [])
+    return "\n".join("".join(cell.get("source", [])) for cell in cells if cell.get("cell_type") == "markdown")
+
+
 def private_file_texts(paths, cache):
     files = []
     for path in (p.resolve() for p in paths):
@@ -55,6 +62,8 @@ def private_file_texts(paths, cache):
         suffix = file.suffix.lower()
         if suffix == ".pdf":
             texts.append(pdf_text(file, cache))
+        elif suffix == ".ipynb":
+            texts.append(notebook_markdown(file))
         elif suffix in PRIVATE_TEXT_EXTENSIONS:
             texts.append(file.read_text(errors="ignore"))
     return texts

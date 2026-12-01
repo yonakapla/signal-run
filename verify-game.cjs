@@ -83,11 +83,13 @@ for(const file of ["index.html","app.js","Semester-Game-Playbook.md"]){
 }
 const manifest=JSON.parse(fs.readFileSync(path.join(dir,"manifest.webmanifest"),"utf8"));
 assert.deepEqual([manifest.name,manifest.short_name,manifest.display,manifest.start_url,manifest.scope,manifest.theme_color,manifest.background_color],
-  ["Signal Run","Signal Run","standalone","./","./","#11131b","#11131b"]);
+  ["Signal Run","Signal Run","browser","./","./","#11131b","#11131b"]);
 const pngSize=file=>{const b=fs.readFileSync(path.join(dir,file));return b.readUInt32BE(16)+"x"+b.readUInt32BE(20);};
 for(const icon of manifest.icons)assert.equal(pngSize(icon.src),icon.sizes);
 assert.equal(pngSize("apple-touch-icon.png"),"180x180");
 const page=fs.readFileSync(path.join(dir,"index.html"),"utf8");
+// iOS gives standalone home-screen apps storage separate from Safari, which would hide existing progress.
+assert.ok(!page.includes("apple-mobile-web-app-capable"));
 assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
 // iOS decimal and numeric keypads have no minus key, and some answers are negative.
 assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"app.js"),"utf8")),"numeric answer field hides the minus key on phones");
