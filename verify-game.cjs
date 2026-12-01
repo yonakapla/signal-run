@@ -5,7 +5,7 @@ const path=require("node:path");
 const vm=require("node:vm");
 const dir=path.join(__dirname,"dist");
 const context=vm.createContext({});
-for(const file of ["slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
+for(const file of ["option-notes.js","slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
@@ -91,6 +91,14 @@ assert.equal(engine.daysToExam(engine.fresh(),day),14);
   assert.equal(engine.start(calm,"review",null,day).questions.length,1);
 }
 assert.equal(stateApiProbe(),true);
+// Every fixed-choice question explains each wrong option on its own terms.
+const optionNotes=vm.runInContext("optionNotes",context);
+for(const q of vm.runInContext("concepts",context)){
+  for(const option of q.options.filter(o=>o!==q.answer)){
+    const note=optionNotes[q.id]?.[option];
+    assert.ok(note&&note.length>=40&&note.length<=400,q.id+" lacks a note for: "+option);
+  }
+}
 const byId=new Map(sample.map(q=>[q.id,q]));
 assert.equal(byId.get("c-reparam").source,"https://dlvu.github.io/pdfs/lecture07.UnsupervisedRepresentation.unannotated.pdf#page=19");
 assert.equal(byId.get("c-lazy-opt").source,"https://dlvu.github.io/backpropagation/#slide-087");
