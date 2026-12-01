@@ -18,12 +18,14 @@ const SignalRunState = (() => {
   }
   function validProgress(v){
     return v&&v.version===1&&Number.isSafeInteger(v.xp)&&v.xp>=0&&Array.isArray(v.log)&&Array.isArray(v.runs)&&v.cards&&typeof v.cards==="object"
-      &&v.log.every(validEvent)&&v.runs.every(validRun)&&Object.entries(v.cards).every(validCard);
+      &&(v.examDay===undefined||validDay(v.examDay))&&v.log.every(validEvent)&&v.runs.every(validRun)&&Object.entries(v.cards).every(validCard);
   }
   function restore(v){
     if(!validProgress(v))return null;
     const droppedActive=!!v.active&&!validActive(v.active);
-    return {state:droppedActive?{...v,active:null}:v,droppedActive};
+    const state={examDay:SR.defaultExamDay,...v};
+    if(droppedActive)state.active=null;
+    return {state,droppedActive};
   }
   return {restore};
 })();
