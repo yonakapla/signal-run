@@ -13,3 +13,4 @@
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(max-width:560px){.status .goal{padding-left:6px}}
+.versus{margin:10px 0 0;font-weight:700;color:var(--lav)}

@@ -18,7 +18,7 @@ const SignalRunState = (() => {
   }
   function validProgress(v){
     return v&&v.version===1&&Number.isSafeInteger(v.xp)&&v.xp>=0&&Array.isArray(v.log)&&Array.isArray(v.runs)&&v.cards&&typeof v.cards==="object"
-      &&(v.examDay===undefined||validDay(v.examDay))&&v.log.every(validEvent)&&v.runs.every(validRun)&&Object.entries(v.cards).every(validCard);
+      &&(v.examDay===undefined||validDay(v.examDay))&&(v.name===undefined||typeof v.name==="string"&&v.name.length<=20)&&v.log.every(validEvent)&&v.runs.every(validRun)&&Object.entries(v.cards).every(validCard);
   }
   function restore(v){
     if(!validProgress(v))return null;

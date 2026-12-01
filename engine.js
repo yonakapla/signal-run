@@ -10,7 +10,7 @@ const SR = (() => {
     rl: ["Policy Outpost", "Reinforcement learning", "rocket", "#ffae91"],
     diff: ["Noise Nebula", "Diffusion & Gaussian noise", "planet", "#9adbdc"]
   };
-  const labels = {daily:"Daily expedition", practice:"Mixed expedition", sector:"Sector run", exam:"Exam simulation", review:"Review flight"};
+  const labels = {challenge:"Friend challenge",daily:"Daily expedition", practice:"Mixed expedition", sector:"Sector run", exam:"Exam simulation", review:"Review flight"};
   function dateKey(d = new Date()) {
     return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
   }
@@ -45,6 +45,18 @@ const SR = (() => {
     const left=daysToExam(s,day);
     return left>1?Math.min(interval,Math.max(1,Math.floor(left/2))):interval;
   }
+  function challengeCode(run,name){
+    return [run.seed,run.summary.score,run.summary.total,encodeURIComponent(name||"")].join("-");
+  }
+  function parseChallenge(code){
+    const m=/^(\d{1,10})-(\d{1,2})-(\d{1,2})-(.*)$/.exec(String(code));
+    if(!m)return null;
+    let from;
+    try{from=decodeURIComponent(m[4]);}catch{return null;}
+    const [seed,score,total]=[m[1],m[2],m[3]].map(Number);
+    const sane=seed<=4294967295&&total>=1&&total<=40&&score<=total&&/^[\p{L}\p{N} .'_-]{0,20}$/u.test(from);
+    return sane?{seed,score,total,from}:null;
+  }
   const dailyGoal=50;
   function todayXp(s,day=dateKey()){return s.log.reduce((n,e)=>e.day===day?n+e.xp:n,0);}
   function cramming(s,day){const left=daysToExam(s,day);return left>=0&&left<=3;}
@@ -52,7 +64,13 @@ const SR = (() => {
   function mastered(s,id){return (s.cards[id]?.level||0)>=2;}
   function start(s,mode,topic,day=dateKey(),nonce=Date.now()){
     if(s.active)return s.active;
-    const seed=hash(mode==="daily" ? day+"-relay" : [day,nonce,mode,topic,s.log.length].join("/"));
+    return deal(s,mode,topic,day,hash(mode==="daily" ? day+"-relay" : [day,nonce,mode,topic,s.log.length].join("/")),nonce);
+  }
+  function startChallenge(s,seed,day=dateKey()){
+    if(s.active)return s.active;
+    return deal(s,"challenge",null,day,seed,Date.now());
+  }
+  function deal(s,mode,topic,day,seed,nonce){
     const random=rng(seed);
     const all=shuffle(bank(seed),random);
     const pool=mode==="sector"?all.filter(q=>q.topic===topic):all;
@@ -84,7 +102,8 @@ const SR = (() => {
       pick(priority.filter(q=>s.cards[q.id]?.due<=day).sort(weakestFirst),5,true);
       if(cramming(s,day))pick(priority.filter(q=>s.cards[q.id]).sort(weakestFirst),5-deck.length,true);
     }else{
-      const src=mode==="daily"?pool:priority;
+      // Daily and challenge decks ignore personal history so everyone who shares a seed gets the same run.
+      const src=mode==="daily"||mode==="challenge"?pool:priority;
       const boss=src.find(q=>q.type==="Application")||src.find(q=>q.type==="Combination");
       const rest=src.filter(q=>q!==boss);
       pick(rest.filter(q=>q.type==="Recall"),1);
@@ -145,5 +164,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
 })();
