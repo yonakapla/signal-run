@@ -11,7 +11,7 @@
   let s=SR.fresh(),storageProblem=false;
   let droppedActive=false;
   try{const raw=localStorage.getItem(storageKey);if(raw){const r=SignalRunState.restore(JSON.parse(raw));if(r){s=r.state;droppedActive=r.droppedActive;}else storageProblem=true;}}catch{storageProblem=true;}
-  let screen="home",selection=null,finished=null,inspection=null,toastTimer,answerLocked=false;
+  let screen="home",selection=null,finished=null,inspection=null,toastTimer,answerLocked=false,clockStart=null;
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(s));}catch{storageProblem=true;}}
   function toast(msg){const t=document.querySelector("#toast");t.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.textContent="";},2700);}
   function tone(ok){
@@ -95,22 +95,62 @@
     else{l.note=Math.abs(now.m-goal.m)>.001?"The center is "+(now.m>goal.m?"too far right. Reduce":"too far left. Increase")+" γ first.":"The center matches. "+(now.d>goal.d?"Reduce":"Increase")+" the noise to match the width.";save();updateScope();}
   }
   function emptyReview(){const future=Object.values(s.cards).map(c=>c.due).filter(d=>d>day()).sort()[0];return '<div class="runarea"><section class="panel empty">'+icon("check",36)+'<h2>Review queue clear</h2><p class="muted">'+(future?"Next scheduled review: "+future+".":"Play a run to start your review queue. Missed questions can be retried today.")+'</p><button class="primary" data-start="practice">Play mixed expedition</button></section></div>';}
+  const climbing=r=>r.mode==="daily"||r.mode==="challenge";
+  const stageNames=["Launch · warm-up","Climb · step up","Climb · step up","Deep orbit","Final encounter"];
+  const levelNames={1:"Warm-up",2:"Step up",3:"Deep"};
+  const seconds=ms=>(ms/1000).toFixed(ms<10000?1:0)+" s";
+  function elapsed(r){
+    return (r.elapsedMs||0)+(clockStart===null?0:performance.now()-clockStart);
+  }
+  function stopClock(){
+    if(clockStart===null)return;
+    if(s.active)s.active.elapsedMs=elapsed(s.active);
+    clockStart=null;
+    save();
+  }
+  function startClock(){
+    if(screen==="run"&&s.active&&!s.active.results[s.active.index]&&!document.hidden&&clockStart===null)clockStart=performance.now();
+  }
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopClock();else if(screen==="run")render();});
+  window.addEventListener("pagehide",stopClock);
+  window.addEventListener("pageshow",startClock);
+  function sourceLabel(q){
+    const u=new URL(q.source),part=u.hash.match(/(slide-|page=)(\d+)/);
+    const decks={cnns:"Convolutions",sa:"Attention",vae:"Latent variables",tools:"Training tools",rl:"Reinforcement learning"};
+    const deck=u.pathname.split("/")[1];
+    const title=decks[deck]||({pdfs:q.skill,slides:q.skill}[deck])||deck;
+    return esc(title.charAt(0).toUpperCase()+title.slice(1)+(part?" · "+(part[1]==="slide-"?"slide ":"PDF p. ")+Number(part[2]):""));
+  }
+  function timeNote(res){
+    if(!Number.isFinite(res.ms))return "";
+    if(res.quick&&res.xp)return '<p class="pace quick">'+icon("bolt",16)+' Quick recall in '+seconds(res.ms)+' · +'+SR.speedBonus+' XP</p>';
+    if(res.slow)return '<p class="pace slow">'+icon("clock",16)+' Right, but it took '+seconds(res.ms)+'. It will come back sooner.</p>';
+    return '<p class="pace">'+icon("clock",16)+' Answered in '+seconds(res.ms)+'</p>';
+  }
   function runView(){
     const r=s.active,q=r.questions[r.index],res=r.results[r.index],exam=r.mode==="exam",boss=!exam&&r.mode!=="review"&&r.index===r.questions.length-1,region=regions[q.topic];
+    startClock();
     const hint=q.options?"Keys 1–4 select · Enter confirms":"Enter a number · Enter confirms";
     const title=r.mode==="sector"?region[0]:labels[r.mode];
     const input=q.options?'<div class="answers" role="group" aria-label="Answer choices">'+q.options.map((o,i)=>{
       const sel=(res?res.value:selection)===o,graded=res&&!exam;
       return '<button class="option '+(sel?"selected ":"")+(graded&&o===q.answer?"right":graded&&sel?"wrong":"")+'" data-option="'+i+'" aria-pressed="'+sel+'" '+(res?"disabled":"")+'><span class="key">'+(graded&&o===q.answer?icon("check",16):i+1)+'</span><span>'+esc(o)+'</span></button>';}).join("")+'</div>':
     '<label class="promptlabel muted" for="numeric">Your numerical answer</label><input id="numeric" class="entry" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Type a number" value="'+attr(res?res.value:selection??"")+'" '+(res?"disabled":"")+'>';
-    const feedback=res&&!exam?'<section class="feedback '+(res.correct?"":"missed")+'" role="status"><strong>'+icon(res.correct?"check":"review",19)+' '+(res.correct?"Signal acquired"+(res.xp?" · +"+res.xp+" XP":""):"Signal recovered")+'</strong>'+(!res.correct?whyNot(q,res.value)+'<p><b>Correct answer</b> · '+esc(q.answer)+'</p>':'')+'<p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">Open lecture reference</a></section>':"";
-    const smallStatus=res&&res.chain>1&&res.correct&&!exam?res.chain+" correct in a row":res?"Answer recorded":exam?"Feedback after question 40":hint;
-    return '<div class="runarea"><div class="runhead"><div class="spread"><div><div class="runeyebrow">'+icon(boss?"flag":"wave",17)+(boss?"FINAL ENCOUNTER":exam?"EXAM MODE":"IN FLIGHT")+'</div><h1>'+esc(title)+'</h1></div>'+button("pause","Pause","smallbtn","pause")+'</div><div class="runprogress" aria-label="Question '+(r.index+1)+' of '+r.questions.length+'">'+r.questions.map((_,i)=>'<i class="'+(i===r.index?"here":i<r.results.length?(exam?"here":r.results[i].correct?"hit":"miss"):"")+'"></i>').join("")+'</div></div><article class="question"><div class="spread"><div class="qtag" style="--accent:'+region[3]+'">'+sprite(region[2],region[3])+esc(q.type)+' · '+esc(region[0])+'</div><span class="counter">'+(r.index+1)+' / '+r.questions.length+'</span></div><h2>'+esc(q.prompt)+'</h2>'+input+feedback+'<div class="submitrow"><span class="counter">'+smallStatus+'</span>'+(res?button("next",r.index===r.questions.length-1?"Finish flight":"Next question","primary"):'<button class="primary" data-act="submit" '+(selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection)))?"disabled":"")+'>'+(exam?"Record answer":"Check answer")+'</button>')+'</div></article></div>';
+    const feedback=res&&!exam?'<section class="feedback '+(res.correct?"":"missed")+'" role="status"><strong>'+icon(res.correct?"check":"review",19)+' '+(res.correct?"Signal acquired":"Signal recovered")+'</strong>'+(res.correct&&res.xp?'<span class="flyup">+'+res.xp+' XP</span>':'')+timeNote(res)+(!res.correct?whyNot(q,res.value)+'<p><b>Correct answer</b> · '+esc(q.answer)+'</p>':'')+'<p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">'+sourceLabel(q)+'</a></section>':"";
+    const smallStatus=res&&res.chain>1&&res.correct&&!exam?'<span class="flame" style="--chain:'+Math.min(res.chain,6)+'">'+icon("fire",16)+res.chain+' in a row</span>':res?"Answer recorded":exam?"Feedback after question 40":hint;
+    return '<div class="runarea"><div class="runhead"><div class="spread"><div><div class="runeyebrow">'+icon(boss?"flag":"wave",17)+(climbing(r)?stageNames[r.index]?.toUpperCase()||"IN FLIGHT":boss?"FINAL ENCOUNTER":exam?"EXAM MODE":"IN FLIGHT")+'</div><h1>'+esc(title)+'</h1></div>'+button("pause","Pause","smallbtn","pause")+'</div><div class="runprogress" aria-label="Question '+(r.index+1)+' of '+r.questions.length+'">'+r.questions.map((_,i)=>'<i class="'+(i===r.index?"here":i<r.results.length?(exam?"here":r.results[i].correct?"hit":"miss"):"")+'"></i>').join("")+'</div></div><article class="question" style="--depth:'+(climbing(r)?r.index:0)+'">'+(q.type==="Recall"&&!res&&!exam?'<div class="timerbar" aria-hidden="true"><i style="animation-delay:-'+(elapsed(r)/1000).toFixed(2)+'s"></i></div>':'')+'<div class="spread"><div class="qtag" style="--accent:'+region[3]+'">'+sprite(region[2],region[3])+esc(q.type)+' · '+esc(region[0])+(levelNames[q.difficulty]?' · '+levelNames[q.difficulty]:'')+'</div><span class="counter">'+(r.index+1)+' / '+r.questions.length+'</span></div><h2>'+esc(q.prompt)+'</h2>'+input+feedback+'<div class="submitrow"><span class="counter">'+smallStatus+'</span>'+(res?button("next",r.index===r.questions.length-1?"Finish flight":"Next question","primary"):'<button class="primary" data-act="submit" '+(selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection)))?"disabled":"")+'>'+(exam?"Record answer":"Check answer")+'</button>')+'</div></article></div>';
+  }
+  function paceSummary(r){
+    const timed=r.results.map((e,i)=>({...e,skill:r.questions[i].skill})).filter(e=>Number.isFinite(e.ms)).sort((a,b)=>a.ms-b.ms);
+    if(!timed.length)return "";
+    const sum=timed.reduce((n,e)=>n+e.ms,0),first=timed[0],last=timed.at(-1);
+    return '<div class="pacereport"><strong>Active answer time</strong><p>'+seconds(sum)+' total · '+seconds(sum/timed.length)+' average across '+timed.length+' timed answers</p><p>Fastest: '+esc(first.skill)+' ('+seconds(first.ms)+'). Slowest: '+esc(last.skill)+' ('+seconds(last.ms)+').</p><p>Correct above the pace target: '+timed.filter(e=>e.slow).length+'.</p></div>';
   }
   function versus(r){
     const c=r.challenge;if(!c)return '';
     const mine=r.summary.score/r.summary.total,theirs=c.score/c.total,who=esc(c.from||"Your friend");
-    return '<p class="versus">You '+r.summary.score+'/'+r.summary.total+' · '+who+' '+c.score+'/'+c.total+' — '+(mine>theirs?"you win!":mine===theirs?"a tie.":who+" wins this one.")+'</p>';
+    const rows=c.bits?r.results.map((e,i)=>'<tr><th>'+esc(r.questions[i].skill)+'</th><td>'+(e.correct?'✓':'×')+' '+(Number.isFinite(e.ms)?seconds(e.ms):'—')+'</td><td>'+(c.bits[i]==='1'?'✓':'×')+' '+(Number.isFinite(c.times[i])?seconds(c.times[i]):'—')+'</td></tr>').join(''):'';
+    return (rows?'<table class="podium"><thead><tr><th>Skill</th><th>You</th><th>'+who+'</th></tr></thead><tbody>'+rows+'</tbody></table>':'')+'<p class="versus">You '+r.summary.score+'/'+r.summary.total+' · '+who+' '+c.score+'/'+c.total+' — '+(mine>theirs?"you win!":mine===theirs?"a tie.":who+" wins this one.")+'</p>';
   }
   async function shareChallenge(){
     if(s.name===undefined){const typed=(prompt("Your name on the challenge (optional)")||"").trim().slice(0,20);s.name=SR.parseChallenge("1-0-1-"+encodeURIComponent(typed))?typed:"";save();}
@@ -121,7 +161,7 @@
   }
   function takeChallenge(c){
     if(s.active){modal("A flight is paused","End it to take the challenge? Ending a practice flight keeps checked answers.",[["End and take challenge","danger",()=>{s.active=null;save();takeChallenge(c);}],["Keep my flight","secondary"]]);return;}
-    const r=SR.startChallenge(s,c.seed,day());r.challenge=c;r.priorRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3);save();go("run");
+    const r=SR.startChallenge(s,c.seed,day(),c.deckVersion||1);r.challenge=c;r.priorRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3);save();go("run");
   }
   function offerIncomingChallenge(){
     const c=SR.parseChallenge(new URLSearchParams(location.search).get("c")||"");
@@ -131,7 +171,7 @@
   }
   function summaryView(){
     const r=finished,m=r.summary,chain=Math.max(0,...r.results.map(x=>x.chain)),earned=r.newRelics||[];
-    return '<div class="runarea"><section class="resultcard resultshero">'+sprite(m.score===m.total?"crystal":"beacon","#97f4d0")+'<div class="eyebrow" style="color:var(--mint)">'+labels[m.mode]+'</div><h1>'+(m.score===m.total?"Perfect transmission.":"Flight complete.")+'</h1><p class="sub">'+(m.score===m.total?"Every answer landed.":(m.total-m.score)+" missed "+(m.total-m.score===1?"answer is":"answers are")+" ready to review.")+'</p><div class="metrics">'+metric(m.score+" / "+m.total,"Correct")+metric("+"+m.xp,"Experience")+metric(chain,"Best combo")+'</div>'+versus(r)+(earned.length?'<p class="medal">'+icon("star",18)+' New artifacts · '+earned.map(t=>relics[t]).join(", ")+'</p>':'')+'<div class="buttonrow">'+(m.mode==="daily"||m.mode==="challenge"?button("share","Challenge a friend","secondary","target"):'')+(m.score<m.total?'<button class="primary" data-start="review">Review missed skills</button>':'')+button("home","Return to flight deck",m.score===m.total?"primary":"secondary")+'</div></section><section class="panel"><h2>Answer debrief</h2>'+r.questions.map((q,i)=>{const a=r.results[i];return '<details class="reviewdetail"><summary><span class="'+(a.correct?"ok":"no")+'">'+(a.correct?"✓":"×")+'</span> '+(i+1)+'. '+esc(q.skill)+'</summary><p>'+esc(q.prompt)+'</p><p><b>Your answer</b> · '+esc(a.value)+'<br><b>Correct answer</b> · '+esc(q.answer)+'</p>'+(a.correct?'':whyNot(q,a.value))+'<p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">Open lecture reference</a></details>';}).join("")+'</section></div>';
+    return '<div class="runarea"><section class="resultcard resultshero">'+(m.score===5&&m.total===5?'<div class="confetti" aria-hidden="true">'+Array.from({length:18},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'</div>':'')+sprite(m.score===m.total?"crystal":"beacon","#97f4d0")+'<div class="eyebrow" style="color:var(--mint)">'+labels[m.mode]+'</div><h1>'+(m.score===m.total?"Perfect transmission.":"Flight complete.")+'</h1><p class="sub">'+(m.score===m.total?"Every answer landed.":(m.total-m.score)+" missed "+(m.total-m.score===1?"answer is":"answers are")+" ready to review.")+'</p><div class="metrics">'+metric(m.score+" / "+m.total,"Correct")+metric("+"+m.xp,"Experience")+metric(chain,"Best combo")+'</div>'+paceSummary(r)+versus(r)+(earned.length?'<p class="medal">'+icon("star",18)+' New artifacts · '+earned.map(t=>relics[t]).join(", ")+'</p>':'')+'<div class="buttonrow">'+(m.mode==="daily"||m.mode==="challenge"?button("share","Challenge a friend","secondary","target"):'')+(m.score<m.total?'<button class="primary" data-start="review">Review missed skills</button>':'')+button("home","Return to flight deck",m.score===m.total?"primary":"secondary")+'</div></section><section class="panel"><h2>Answer debrief</h2>'+r.questions.map((q,i)=>{const a=r.results[i];return '<details class="reviewdetail"><summary><span class="'+(a.correct?"ok":"no")+'">'+(a.correct?"✓":"×")+'</span> '+(i+1)+'. '+esc(q.skill)+'</summary><p>'+esc(q.prompt)+'</p><p><b>Your answer</b> · '+esc(a.value)+'<br><b>Correct answer</b> · '+esc(q.answer)+'</p>'+(a.correct?'':whyNot(q,a.value))+'<p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">'+sourceLabel(q)+'</a></details>';}).join("")+'</section></div>';
   }
   function render(){let html;
     if(screen==="run"&&!s.active)screen="home";
@@ -139,7 +179,7 @@
     switch(screen){case "run":html=runView();break;case "summary":html=summaryView();break;case "collection":html=collection();break;case "log":html=log();break;case "sectors":html=sectors();break;case "sector":html=sector(inspection);break;case "lab":html=labView();break;case "review":html=emptyReview();break;default:html=home();}
     shell(html);
   }
-  function go(to){screen=to;selection=null;render();window.scrollTo(0,0);document.querySelector("#main")?.focus({preventScroll:true});}
+  function go(to){stopClock();screen=to;selection=null;render();window.scrollTo(0,0);document.querySelector("#main")?.focus({preventScroll:true});}
   function modal(title,body,buttons){
     document.querySelector("dialog")?.remove();const dlg=document.createElement("dialog");dlg.innerHTML='<h2>'+esc(title)+'</h2><p class="sub">'+esc(body)+'</p><div class="buttonrow">'+buttons.map(([label,cls],i)=>'<button data-idx="'+i+'" class="'+cls+'">'+esc(label)+'</button>').join("")+'</div>';
     document.body.append(dlg);dlg.addEventListener("close",()=>dlg.remove());dlg.addEventListener("click",e=>{const b=e.target.closest("[data-idx]");if(b){const fn=buttons[Number(b.dataset.idx)][2];dlg.close();fn?.();}});dlg.showModal();
@@ -154,9 +194,9 @@
   }
   function choose(i){const r=s.active;if(!r||r.results[r.index])return;const o=r.questions[r.index].options;if(!o||i>=o.length)return;selection=o[i];render();document.querySelector('[data-option="'+i+'"]')?.focus({preventScroll:true});}
   function submit(){if(answerLocked||!s.active)return;const r=s.active,q=r.questions[r.index];if(r.results[r.index]||selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection))))return;
-    answerLocked=true;const e=SR.respond(s,selection);save();if(r.mode!=="exam")navigator.vibrate?.(e.correct?18:[40,60,40]);if(r.mode==="exam"){advance();}else{tone(e.correct);render();document.querySelector('[data-act="next"]')?.focus({preventScroll:true});}answerLocked=false;
+    answerLocked=true;stopClock();const e=SR.respond(s,selection,day(),elapsed(r));save();if(r.mode!=="exam")navigator.vibrate?.(e.correct?18:[40,60,40]);if(r.mode==="exam"){advance();}else{tone(e.correct);render();document.querySelector('[data-act="next"]')?.focus({preventScroll:true});}answerLocked=false;
   }
-  function advance(){const r=SR.next(s);save();selection=null;
+  function advance(){s.active.elapsedMs=0;const r=SR.next(s);save();selection=null;
     if(r){r.newRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3&&!r.priorRelics?.includes(t));finished=r;s.lastDebrief={...r};save();go("summary");}
     else{go("run");}
   }
@@ -175,7 +215,7 @@
     case "last":if(s.lastDebrief){finished=s.lastDebrief;go("summary");}break;}
   }
   root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.act)action(b.dataset.act);else if(b.dataset.start)launch(b.dataset.start,b.dataset.topic);else if(b.dataset.sector){inspection=b.dataset.sector;go("sector");}else if(b.dataset.option!==undefined)choose(Number(b.dataset.option));});
-  root.addEventListener("change",e=>{if(!e.target.matches("[data-exam]")||!/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))return;s.examDay=e.target.value;save();render();toast("Exam date saved.");});
+  root.addEventListener("change",e=>{if(!e.target.matches("[data-exam]")||!/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))return;s.examDay=e.target.value;if(s.examDay>=day())for(const card of Object.values(s.cards))if(card.due>s.examDay)card.due=s.examDay;save();render();toast("Exam date saved.");});
   root.addEventListener("input",e=>{if(e.target.matches("[data-knob]")){const l=labState();l[e.target.dataset.knob]=Number(e.target.value);l.note="";save();updateScope();return;}if(e.target.id!=="numeric")return;selection=e.target.value;const b=root.querySelector('[data-act="submit"]');if(b)b.disabled=!Number.isFinite(SR.numeric(selection));});
   document.addEventListener("keydown",e=>{if(screen!=="run"||!s.active||document.querySelector("dialog[open]")||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
     const r=s.active;if(/^[1-4]$/.test(e.key)&&r.questions[r.index].options&&!r.results[r.index]){e.preventDefault();choose(+e.key-1);}

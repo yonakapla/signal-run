@@ -5,7 +5,7 @@ const path=require("node:path");
 const vm=require("node:vm");
 const dir=path.join(__dirname,"dist");
 const context=vm.createContext({});
-for(const file of ["option-notes.js","slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
+for(const file of ["difficulty.js","option-notes.js","slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
@@ -64,9 +64,33 @@ const slideMap=vm.runInContext("slideMap",context);
 for(const q of sample){
   const link=q.source.split("#")[1];
   if(slideMap[q.id])assert.ok(q.source.endsWith(slideMap[q.id]),q.id);
-  if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
+  assert.ok(link,q.id);assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
 assert.equal(engine.todayXp(s,tomorrow),75);assert.equal(engine.todayXp(s,engine.offset(day,40)),0);assert.equal(engine.dailyGoal,50);
+// Daily and challenge runs climb: warm-up, two step-ups, one deep question, then a calculation boss.
+for(let n=0;n<60;n++){
+  const d=engine.offset(day,n),run=engine.start(engine.fresh(),"daily",null,d);
+  const levels=run.questions.map(q=>q.difficulty);
+  assert.equal(levels.slice(0,4).join(),"1,2,2,3",d+" "+levels);
+  assert.ok(levels[4]>=2&&run.questions[4].type==="Application",d);
+  assert.equal(new Set(run.questions.map(q=>q.id)).size,5);
+}
+assert.equal(engine.startChallenge(engine.fresh(),77,day).questions.map(q=>q.difficulty).slice(0,4).join(),"1,2,2,3");
+assert.ok(sample.every(q=>[1,2,3].includes(q.difficulty)));
+// Answer time: fast recall earns a bonus, right-but-slow answers do not level up, and every answer keeps its time.
+{
+  const recall=sample.find(q=>q.type==="Recall"),t=engine.fresh();
+  engine.start(t,"practice",null,day,3);t.active.questions[0]={...recall,options:recall.options};
+  const fast=engine.respond(t,recall.answer,day,6000);
+  assert.equal(fast.ms,6000);assert.equal(fast.xp,10+engine.speedBonus);assert.equal(fast.quick,true);
+  const late=engine.fresh();late.cards[recall.id]={day:engine.offset(day,-5),due:day,level:2};
+  engine.start(late,"review",null,day);late.active.questions[0]={...recall};
+  const slow=engine.respond(late,recall.answer,day,engine.slowAfter.Recall+1);
+  assert.equal(slow.correct,true);assert.equal(slow.slow,true);assert.equal(late.cards[recall.id].level,2);
+  const steady=engine.fresh();steady.cards[recall.id]={day:engine.offset(day,-5),due:day,level:2};
+  engine.start(steady,"review",null,day);steady.active.questions[0]={...recall};
+  engine.respond(steady,recall.answer,day,9000);assert.equal(steady.cards[recall.id].level,3);
+}
 // Challenges replay the same run for anyone, whatever their own history.
 {
   const a=engine.fresh(),b=engine.fresh();b.cards[sample[3].id]={day,due:day,level:2};b.log.push({id:sample[3].id,topic:sample[3].topic,type:sample[3].type,mode:"daily",day,correct:true,spaced:false,xp:10});
@@ -74,12 +98,21 @@ assert.equal(engine.todayXp(s,tomorrow),75);assert.equal(engine.todayXp(s,engine
   assert.equal(ra.mode,"challenge");assert.equal(ra.questions.length,5);
   assert.deepEqual(rb.questions.map(q=>[q.id,q.prompt,q.options]),ra.questions.map(q=>[q.id,q.prompt,q.options]));
   assert.equal(engine.labels.challenge,"Friend challenge");
-  const code=engine.challengeCode({seed:987654321,summary:{score:4,total:5}},"Dana Lee");
-  assert.deepEqual(JSON.parse(JSON.stringify(engine.parseChallenge(code))),{seed:987654321,score:4,total:5,from:"Dana Lee"});
-  assert.deepEqual(JSON.parse(JSON.stringify(engine.parseChallenge(engine.challengeCode({seed:5,summary:{score:5,total:5}},"")))),{seed:5,score:5,total:5,from:""});
+  const timed={deckVersion:2,seed:987654321,summary:{score:4,total:5},results:[4100,12000,800,61234,null].map((ms,i)=>({ms,correct:i!==2}))};
+  const code=engine.challengeCode(timed,"Dana Lee");
+  assert.equal(JSON.stringify(engine.parseChallenge(code)),JSON.stringify({seed:987654321,score:4,total:5,from:"Dana Lee",times:[4100,12000,800,61200,null],deckVersion:2,bits:"11011"}));
+  assert.equal(JSON.stringify(engine.parseChallenge(engine.challengeCode({seed:5,summary:{score:5,total:5},results:[]},""))),JSON.stringify({seed:5,score:5,total:5,from:"",times:[]}));
+  assert.equal(JSON.stringify(engine.parseChallenge("217807596-4-5-Dana")),JSON.stringify({seed:217807596,score:4,total:5,from:"Dana",times:[]}));
   for(const bad of ["","abc","1-6-5-x","1-2-5-"+"x".repeat(30),"99999999999-1-5-x","1-1-0-x","1-2-5-<b>"])assert.equal(engine.parseChallenge(bad),null,bad);
 }
 // Exam countdown: reviews never land after the exam, and the last days fill review runs with weak skills.
+assert.equal(engine.startChallenge(engine.fresh(),77,day,1).questions.map(q=>q.id).join(","),"c-time-input,c-detach-branch,app-graph-aggregate,c-world-model,c-jensen-sampling");
+for(const left of [0,1]){
+ const near=engine.fresh(),q=sample[0];near.examDay=engine.offset(day,left);
+ near.cards[q.id]={day:engine.offset(day,-4),due:day,level:2};
+ engine.start(near,"review",null,day);engine.respond(near,q.answer,day);
+ assert.equal(near.cards[q.id].due,near.examDay);
+}
 assert.equal(engine.fresh().examDay,"2026-12-15");
 assert.equal(engine.daysToExam(engine.fresh(),day),14);
 {
