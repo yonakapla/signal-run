@@ -9,8 +9,8 @@ for(const file of ["slide-map.js","concepts.js","application.js","engine.js","st
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
-assert.equal(sample.length,111);
-assert.equal(new Set(sample.map(q=>q.id)).size,111);
+assert.equal(sample.length,119);
+assert.equal(new Set(sample.map(q=>q.id)).size,119);
 for(let seed=0;seed<1000;seed++){
   const bank=engine.bank(seed);
   for(const q of bank){
@@ -69,6 +69,16 @@ for(const q of sample){
 const byId=new Map(sample.map(q=>[q.id,q]));
 assert.equal(byId.get("c-reparam").source,"https://dlvu.github.io/pdfs/lecture07.UnsupervisedRepresentation.unannotated.pdf#page=19");
 assert.equal(byId.get("c-lazy-opt").source,"https://dlvu.github.io/backpropagation/#slide-087");
+const gapQuestions={
+  "c-pool-vs-last":"https://dlvu.github.io/sequences/#slide-056",
+  "c-per-token-mlp":"https://dlvu.github.io/sequences/#slide-015",
+  "c-model-families":"https://dlvu.github.io/slides/dlvu.lecture07.pdf#page=3",
+  "c-flow-vs-ar":"https://dlvu.github.io/slides/dlvu.lecture07.pdf#page=3",
+  "c-gan-parts":"https://dlvu.github.io/slides/dlvu.lecture07.pdf#page=43",
+  "c-binary-decoder":"https://dlvu.github.io/introduction/#slide-029",
+  "c-world-model":"https://dlvu.github.io/slides/dlvu.lecture11.pdf#page=14",
+  "c-world-model-parts":"https://dlvu.github.io/slides/dlvu.lecture11.pdf#page=15"};
+for(const [id,link] of Object.entries(gapQuestions))assert.equal(byId.get(id)?.source,link,id);
 const stateApi=vm.runInContext("SignalRunState",context);
 const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
 const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
@@ -93,4 +103,4 @@ assert.ok(!page.includes("apple-mobile-web-app-capable"));
 assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
 // iOS decimal and numeric keypads have no minus key, and some answers are negative.
 assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"app.js"),"utf8")),"numeric answer field hides the minus key on phones");
-console.log("Passed: 111 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
+console.log("Passed: 119 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
