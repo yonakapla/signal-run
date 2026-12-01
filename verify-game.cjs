@@ -74,4 +74,8 @@ const restored=stateApi.restore(JSON.parse(JSON.stringify(legacy)));
 assert.equal(restored.state.xp,50);assert.equal(restored.state.log.length,1);assert.ok(restored.state.cards[sample[0].id]);
 assert.equal(restored.state.active,null);assert.equal(restored.droppedActive,true);
 assert.equal(stateApi.restore({version:2}),null);
+for(const file of ["index.html","app.js","Semester-Game-Playbook.md"]){
+  const text=fs.readFileSync(path.join(dir,file),"utf8").replace(/dlvu\.github\.io/g,"").replace("signal-run-dlvu-v1","");
+  assert.ok(!/dlvu/i.test(text),file+" still names the course code");
+}
 console.log("Passed: 111 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");

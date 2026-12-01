@@ -33,7 +33,7 @@ Open Flight log to see delayed accuracy. Keep the same browser and file location
 5. Check every answer. Enumerate many seeds, check four distinct alternatives, validate numeric calculations independently where possible and test on a small screen.
 6. Keep the lecture sources visible in feedback. Mark older exam topics when the reference is an archived lecture. Introduce a new topic with at least one of each format before offering a collectible.
 
-## DLVU coverage
+## Deep Learning coverage
 
 | Sector | Lecture and practice focus |
 | --- | --- |
@@ -53,15 +53,7 @@ Appendix A covers scalar backpropagation, tensor backpropagation, convolution al
 - Carpenter, Pan & Butler (2022) review research on spacing and retrieval. This supports scheduling another attempt after a delay. Choosing the exact intervals above is a tunable design decision. [Nature Reviews Psychology](https://www.nature.com/articles/s44159-022-00089-1)
 - Sailer & Homner (2020) found positive average effects of educational gamification with variation across settings. Their results motivate testing how the game works for this learner. They do not establish an effect for an individual badge, combo or streak. [Educational Psychology Review](https://doi.org/10.1007/s10648-019-09498-w)
 - Duolingo describes using streaks for return behavior and moving a monthly challenge from XP to quests. This is product precedent for short goals and visible continuity. [Streak design](https://blog.duolingo.com/how-duolingo-streak-builds-habit/) · [Quest design](https://blog.duolingo.com/time-spent-learning-well/)
-- Course scope and terminology come from the supplied DLVU practice exam and the official lecture index. The current lectures and archived decks are distinguished on the course page. [DLVU lectures](https://dlvu.github.io/)
-
-## Semester decision log
-
-At each two-week review, write one row below before making a change. For a fresh-transfer check, select three independent course problems that were never in the game and score them without hints. The game cannot grade those external problems automatically.
-
-| Date / course | Observed obstacle | One change | Measure and comparison window | Outcome / next decision |
-| --- | --- | --- | --- | --- |
-| 2026-12-01 · DLVU | Short gaps between lectures and mixed exam demands | Ship five-question runs, due reviews and an exam-length mode | First two weeks of practice days, delayed correct / attempted, and three unseen problems | Baseline pending learner use |
+- Course scope and terminology come from the course's practice exam and the official lecture index. The current lectures and archived decks are distinguished on the course page. [Course lectures](https://dlvu.github.io/)
 
 The Gaussian lab saves its puzzle state and three clears separately. Lab attempts do not affect the question accuracy figures.
 
