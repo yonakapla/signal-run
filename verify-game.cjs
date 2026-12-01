@@ -86,4 +86,6 @@ for(const icon of manifest.icons)assert.equal(pngSize(icon.src),icon.sizes);
 assert.equal(pngSize("apple-touch-icon.png"),"180x180");
 const page=fs.readFileSync(path.join(dir,"index.html"),"utf8");
 assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
+// iOS decimal and numeric keypads have no minus key, and some answers are negative.
+assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"app.js"),"utf8")),"numeric answer field hides the minus key on phones");
 console.log("Passed: 111 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
