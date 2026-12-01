@@ -32,7 +32,7 @@ const SR = (() => {
     for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)];
+  const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)].map(q=>({...q,difficulty:(globalThis.difficulty||{})[q.id]||2}));
   const defaultExamDay="2026-12-15";
   function fresh(){return {version:1,xp:0,log:[],cards:{},runs:[],active:null,sound:false,examDay:defaultExamDay};}
   function daysBetween(from,to){
@@ -45,17 +45,25 @@ const SR = (() => {
     const left=daysToExam(s,day);
     return left>1?Math.min(interval,Math.max(1,Math.floor(left/2))):interval;
   }
+  // Link format: seed-score-total-t<times>-name, with answer times in tenths of a second and "_" for untimed.
   function challengeCode(run,name){
-    return [run.seed,run.summary.score,run.summary.total,encodeURIComponent(name||"")].join("-");
+    if(run.deckVersion!==2)return [run.seed,run.summary.score,run.summary.total,encodeURIComponent(name||"")].join("-");
+    const bits=run.results.map(e=>Number(e.correct)).join("");
+    const times=(run.results||[]).map(e=>Number.isFinite(e.ms)?Math.round(e.ms/100):"_").join(".");
+    return ["v2",bits,run.seed,run.summary.score,run.summary.total,"t"+times,encodeURIComponent(name||"")].join("-");
   }
   function parseChallenge(code){
-    const m=/^(\d{1,10})-(\d{1,2})-(\d{1,2})-(.*)$/.exec(String(code));
+    const version=/^v2-([01]{5})-/.exec(String(code));
+    if(version)code=code.slice(version[0].length);
+    const m=/^(\d{1,10})-(\d{1,2})-(\d{1,2})-(?:t([\d._]*)-)?(.*)$/.exec(String(code));
     if(!m)return null;
     let from;
-    try{from=decodeURIComponent(m[4]);}catch{return null;}
+    try{from=decodeURIComponent(m[5]);}catch{return null;}
     const [seed,score,total]=[m[1],m[2],m[3]].map(Number);
-    const sane=seed<=4294967295&&total>=1&&total<=40&&score<=total&&/^[\p{L}\p{N} .'_-]{0,20}$/u.test(from);
-    return sane?{seed,score,total,from}:null;
+    const times=m[4]?m[4].split(".").map(t=>t==="_"?null:Number(t)*100):[];
+    const sane=seed<=4294967295&&total>=1&&total<=40&&score<=total&&times.length<=total&&times.every(t=>t===null||t<=6000000)&&/^[\p{L}\p{N} .'_-]{0,20}$/u.test(from);
+    if(version&&(total!==5||times.length!==5||score!==version[1].split("1").length-1))return null;
+    return sane?{seed,score,total,from,times,...(version?{deckVersion:2,bits:version[1]}:{})}:null;
   }
   const dailyGoal=50;
   function todayXp(s,day=dateKey()){return s.log.reduce((n,e)=>e.day===day?n+e.xp:n,0);}
@@ -66,11 +74,11 @@ const SR = (() => {
     if(s.active)return s.active;
     return deal(s,mode,topic,day,hash(mode==="daily" ? day+"-relay" : [day,nonce,mode,topic,s.log.length].join("/")),nonce);
   }
-  function startChallenge(s,seed,day=dateKey()){
+  function startChallenge(s,seed,day=dateKey(),deckVersion=2){
     if(s.active)return s.active;
-    return deal(s,"challenge",null,day,seed,Date.now());
+    return deal(s,"challenge",null,day,seed,Date.now(),deckVersion);
   }
-  function deal(s,mode,topic,day,seed,nonce){
+  function deal(s,mode,topic,day,seed,nonce,deckVersion=2){
     const random=rng(seed);
     const all=shuffle(bank(seed),random);
     const pool=mode==="sector"?all.filter(q=>q.topic===topic):all;
@@ -95,6 +103,16 @@ const SR = (() => {
         if(!used.has(q.id)){deck.push(q);used.add(q.id);n--;}
       }
     }
+    function climb(src){
+      const boss=src.find(q=>q.type==="Application"&&q.difficulty===3)||src.find(q=>q.type==="Application");
+      const rest=src.filter(q=>q!==boss&&q.type!=="Application");
+      for(const level of [1,2,2,3]){
+        const before=deck.length;
+        pick(rest.filter(q=>q.difficulty===level),1,true);
+        if(deck.length===before)pick(rest,1,true);
+      }
+      if(boss)deck.push(boss);
+    }
     if(mode==="exam"){
       for(const [type,n] of [["Recall",13],["Combination",14],["Application",13]])pick(pool.filter(q=>q.type===type),n,true);
     }else if(mode==="review"){
@@ -103,20 +121,23 @@ const SR = (() => {
       if(cramming(s,day))pick(priority.filter(q=>s.cards[q.id]).sort(weakestFirst),5-deck.length,true);
     }else{
       // Daily and challenge decks ignore personal history so everyone who shares a seed gets the same run.
-      const src=mode==="daily"||mode==="challenge"?pool:priority;
-      const boss=src.find(q=>q.type==="Application")||src.find(q=>q.type==="Combination");
-      const rest=src.filter(q=>q!==boss);
-      pick(rest.filter(q=>q.type==="Recall"),1);
-      pick(rest.filter(q=>q.type==="Combination"),1);
-      pick(rest,2,true);
-      if(boss)deck.push(boss);
+      if((mode==="daily"||mode==="challenge")&&deckVersion===2)climb(pool);
+      else{
+        const ordered=mode==="challenge"?pool:priority;
+        const boss=ordered.find(q=>q.type==="Application")||ordered.find(q=>q.type==="Combination");
+        const rest=ordered.filter(q=>q!==boss);
+        pick(rest.filter(q=>q.type==="Recall"),1);
+        pick(rest.filter(q=>q.type==="Combination"),1);
+        pick(rest,2,true);
+        if(boss)deck.push(boss);
+      }
     }
     if(!deck.length)return null;
     const questions=deck.map(q=>{
       const choices=q.options||(mode==="exam"?globalThis.examNumericOptions(q):null);
       return {...q,options:choices?shuffle(choices,random):null};
     });
-    s.active={mode,topic:topic||"",day,questions,results:[],index:0,seed,started:nonce};
+    s.active={mode,deckVersion,topic:topic||"",day,questions,results:[],index:0,seed,started:nonce};
     return s.active;
   }
   function numeric(value){
@@ -129,31 +150,37 @@ const SR = (() => {
     const v=numeric(value),a=Number(q.answer);
     return Number.isFinite(v)&&Math.abs(v-a)<=Math.max(1e-8, Number(q.tolerance)||0);
   }
-  function record(s,r,q,value,day,chain){
+  const speedBonus=5;
+  // Recall inside the 20 s bar earns a bonus; a right answer slower than these limits is not yet fluent.
+  const slowAfter={Recall:20000,Combination:45000,Application:150000};
+  function record(s,r,q,value,day,chain,ms){
     const correct=check(q,value),old=s.cards[q.id];
+    const timed=Number.isFinite(ms),quick=correct&&timed&&q.type==="Recall"&&ms<=slowAfter.Recall,slow=correct&&timed&&ms>slowAfter[q.type];
     const spaced=!!old&&day>old.day&&day>=old.due;
-    const level=correct?(!old||old.level===0?1:Math.min(5,old.level+(spaced?1:0))):0;
+    const level=correct?(!old||old.level===0?1:Math.min(5,old.level+(spaced&&!slow?1:0))):0;
     const intervals=[0,1,3,7,14,30];
-    const due=correct&&old?.level===level&&old.due>day?old.due:offset(day,examInterval(s,day,intervals[level]));
+    let due=correct&&old?.level===level&&old.due>day?old.due:offset(day,examInterval(s,day,intervals[level]));
+    if(day<=s.examDay&&due>s.examDay)due=s.examDay;
     const priorToday=s.log.some(e=>e.day===day&&e.id===q.id&&e.correct);
-    const xp=correct&&!priorToday?10+(spaced?5:0):0;
-    const e={id:q.id,topic:q.topic,type:q.type,mode:r.mode,day,correct,spaced,xp};
+    const xp=correct&&!priorToday?10+(spaced?5:0)+(quick?speedBonus:0):0;
+    const e={id:q.id,topic:q.topic,type:q.type,mode:r.mode,day,correct,spaced,xp,...(timed?{ms,quick,slow}:{})};
     s.cards[q.id]={day,due,level};
     s.log.push(e);s.xp+=xp;return {...e,value,chain};
   }
-  function respond(s,value,day=dateKey()){
+  function respond(s,value,day=dateKey(),ms){
+    ms=Number.isFinite(ms)?Math.min(Math.round(ms),600000):undefined;
     const r=s.active;
     if(!r||r.results.length>r.index)return;
     const q=r.questions[r.index],correct=check(q,value);
     const chain=correct?1+(r.results.at(-1)?.chain||0):0;
-    const e=r.mode==="exam"?{id:q.id,topic:q.topic,type:q.type,mode:r.mode,day,correct,spaced:false,xp:0,value,chain}:record(s,r,q,value,day,chain);
+    const e=r.mode==="exam"?{id:q.id,topic:q.topic,type:q.type,mode:r.mode,day,correct,spaced:false,xp:0,value,chain,...(ms===undefined?{}:{ms})}:record(s,r,q,value,day,chain,ms);
     r.results.push(e);return e;
   }
   function next(s,day=dateKey()){
     const r=s.active;
     if(!r||r.results.length<=r.index)return;
     if(++r.index<r.questions.length)return;
-    if(r.mode==="exam")r.results=r.results.map((e,i)=>record(s,r,r.questions[i],e.value,day,e.chain));
+    if(r.mode==="exam")r.results=r.results.map((e,i)=>record(s,r,r.questions[i],e.value,day,e.chain,e.ms));
     const summary={mode:r.mode,day,score:r.results.filter(x=>x.correct).length,total:r.results.length,xp:r.results.reduce((n,x)=>n+x.xp,0)};
     s.runs.push(summary);s.active=null;
     return {...r,summary};
@@ -164,5 +191,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
 })();
