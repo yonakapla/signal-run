@@ -1,0 +1,164 @@
+"use strict";
+(() => {
+  const {icon,sprite}=Art, {regions,labels,dateKey,offset}=SR;
+  const root=document.querySelector("#app"),storageKey="signal-run-dlvu-v1";
+  const nav=[["home","home","Flight deck"],["sectors","map","Sector map"],["collection","vault","Collection"],["log","chart","Flight log"]];
+  const relics={core:"Survey dish",grad:"Gradient crystal",conv:"Kernel chip",seq:"Echo antenna",latent:"Latent pearl",graph:"Node lattice",rl:"Policy rocket",diff:"Nebula ring"};
+  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const attr=esc;
+  const all=SR.bank(0),known=new Map(all.map(q=>[q.id,q]));
+  const day=()=>dateKey();
+  function validState(v){
+    if(!(v&&v.version===1&&Number.isSafeInteger(v.xp)&&v.xp>=0&&Array.isArray(v.log)&&Array.isArray(v.runs)&&v.cards&&typeof v.cards==="object"))return false;
+    const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+    const validEvt=e=>e&&known.has(e.id)&&validDay(e.day)&&typeof e.correct==="boolean"&&typeof e.xp==="number"&&regions[e.topic]&&Object.hasOwn(labels,e.mode);
+    const validRun=r=>r&&validDay(r.day)&&Object.hasOwn(labels,r.mode)&&Number.isInteger(r.score)&&Number.isInteger(r.total)&&r.total>0&&r.score>=0&&r.score<=r.total;
+    const active=v.active;
+    if(active&&!(Object.hasOwn(labels,active.mode)&&validDay(active.day)&&Number.isSafeInteger(active.seed)&&Array.isArray(active.questions)&&active.questions.length>0&&active.questions.length<=40&&active.questions.every(q=>q&&known.has(q.id)&&q.topic===known.get(q.id).topic&&typeof q.prompt==="string"&&typeof q.answer==="string"&&q.source===known.get(q.id).source&&(!q.options||Array.isArray(q.options)&&q.options.every(x=>typeof x==="string")&&q.options.includes(q.answer)))&&Number.isInteger(active.index)&&active.index>=0&&active.index<active.questions.length&&Array.isArray(active.results)&&active.results.length>=active.index&&active.results.length<=active.index+1&&active.results.every(validEvt)))return false;
+    return v.log.every(validEvt)&&v.runs.every(validRun)&&Object.entries(v.cards).every(([k,c])=>known.has(k)&&c&&validDay(c.due)&&validDay(c.day)&&Number.isInteger(c.level)&&c.level>=0&&c.level<=5);
+  }
+  let s=SR.fresh(),storageProblem=false;
+  try{const raw=localStorage.getItem(storageKey);if(raw){const v=JSON.parse(raw);if(validState(v))s=v;else storageProblem=true;}}catch{storageProblem=true;}
+  let screen="home",selection=null,finished=null,inspection=null,toastTimer,answerLocked=false;
+  function save(){try{localStorage.setItem(storageKey,JSON.stringify(s));}catch{storageProblem=true;}}
+  function toast(msg){const t=document.querySelector("#toast");t.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.textContent="";},2700);}
+  function tone(ok){
+    if(!s.sound)return;
+    try{const ctx=tone.ctx||(tone.ctx=new(window.AudioContext||window.webkitAudioContext)());ctx.resume();[0,1].forEach((_,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.085;o.type="sine";o.frequency.value=(ok?[523,784]:[349,293])[i];g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.11);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.12);});}catch{}
+  }
+  const statBadge=(ic,v)=>'<span class="chip">'+icon(ic,17)+esc(v)+'</span>';
+  const meter=(v,cap)=>'<div class="meter"><i style="width:'+Math.min(100,Math.max(0,100*v/cap))+'%"></i></div>';
+  const button=(act,txt,cls="secondary",ic="")=>'<button class="'+cls+'" data-act="'+act+'">'+(ic?icon(ic,17):"")+txt+'</button>';
+  function masteredCount(topic){return all.filter(q=>(!topic||q.topic===topic)&&SR.mastered(s,q.id)).length;}
+  function relicTypes(t){return new Set(s.log.filter(e=>e.topic===t&&e.correct).map(e=>e.type));}
+  function rank(){return ["Cadet","Scout","Navigator","Pathfinder","Specialist","Commander"][Math.min(5,Math.floor(s.xp/150))];}
+  function shell(content){
+    const activeNav=nav.find(n=>n[0]===screen)?.[2]||({run:"In flight",summary:"Debrief",sector:"Sector map",review:"Review queue",lab:"Signal lab"}[screen])||"Flight deck";
+    root.innerHTML='<div class="shell"><aside><button class="brand" data-act="home" aria-label="Signal Run home"><span class="brandmark">'+icon("wave",29)+'</span><span><strong>Signal Run</strong><small>Learning arcade</small></span></button><nav class="nav" aria-label="Main">'+nav.map(([key,ic,n])=>'<button data-act="'+key+'" class="'+(screen===key||screen==="sector"&&key==="sectors"?"on":"")+'" '+(activeNav===n?'aria-current="page"':'')+'>'+icon(ic)+n+'</button>').join("")+'</nav><div class="asidefoot"><div class="rankbox"><div class="rankhead">'+icon("star",18)+'Level '+(1+Math.floor(s.xp/150))+' · '+rank()+'</div>'+meter(s.xp%150,150)+'<small>'+(s.xp%150)+' / 150 XP</small></div>'+button("sound","Sound "+(s.sound?"on":"off"),"quiet",s.sound?"sound":"mute")+'</div></aside><div class="mainwrap"><header class="topbar"><div class="crumb"><b>DLVU</b><span>/</span>'+esc(activeNav)+'</div><div class="status">'+statBadge("fire",SR.streak(s)+"d streak")+statBadge("bolt",s.xp+" XP")+'</div></header><main id="main" tabindex="-1">'+(storageProblem?'<p class="notice">Browser saving is unavailable or your save could not be read. Export your progress from Flight log.</p>':'')+content+'</main></div></div>';
+  }
+  const pageIntro=(title,desc)=>'<div class="pageintro"><h1>'+title+'</h1><p class="sub">'+desc+'</p></div>';
+  function sectorTile(t){const [name,subject,art,c]=regions[t],total=all.filter(q=>q.topic===t).length,count=masteredCount(t);return '<button class="sector" data-sector="'+t+'" style="--accent:'+c+'">'+sprite(art,c)+'<strong>'+name+'</strong><small>'+subject+'</small><div class="sectormeta">'+meter(count,total)+'<span>'+count+'/'+total+'</span></div></button>';}
+  function modeButton(mode,ic,color,title,desc){return '<button class="mode" data-start="'+mode+'" style="--accent:'+color+'"><span class="tinticon">'+icon(ic,23)+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span><span class="chev" aria-hidden="true">›</span></button>';}
+  function quests(){const events=s.log.filter(e=>e.day===day()),complete=s.runs.some(r=>r.day===day()&&r.mode==="daily"),sectorSet=new Set(events.map(e=>e.topic)),appSet=new Set(events.filter(e=>e.correct&&e.type==="Application").map(e=>e.id));return [
+    ["flag","Finish the daily expedition",Number(complete),1],
+    ["map","Visit three sectors",sectorSet.size,3],
+    ["target","Solve two applications",appSet.size,2]
+  ].map(([ic,title,v,n])=>'<div class="quest '+(v>=n?"done":"")+'"><span class="questico">'+icon(v>=n?"check":ic,17)+'</span><div class="qdetail"><strong>'+title+'</strong>'+meter(v,n)+'</div><span class="qscore">'+Math.min(v,n)+'/'+n+'</span></div>').join("");}
+  function dailyDone(){return s.runs.some(r=>r.mode==="daily"&&r.day===day());}
+  function home(){
+    const due=SR.reviewIds(s,day()).length,r=s.active,done=dailyDone(),heroTitle=r?"Back in orbit.":done?"Signal received.":"Chase the signal.";
+    const desc=r?(labels[r.mode]+" · Question "+(r.index+1)+" of "+r.questions.length+". Your flight is saved."):done?"Today’s route is complete. Launch a mixed expedition for a new set of challenges.":"Five questions across the course. Finish with a calculation or derivation.";
+    return '<div class="titleline"><h1>Flight deck</h1><span class="micro muted">'+new Date().toLocaleDateString("en-GB",{weekday:"short",day:"2-digit",month:"short"})+'</span></div><section class="hero"><div><div class="eyebrow">'+icon("wave",19)+(r?"Active transmission":"Daily expedition")+'</div><h2>'+heroTitle+'</h2><p>'+desc+'</p><div class="herobtns">'+(r?button("resume","Resume flight","primary","play"):'<button class="primary" data-start="'+(done?"practice":"daily")+'">'+icon("play",17)+(done?"Play mixed run":"Launch expedition")+'</button>')+'<span class="herometa">'+(r?r.questions.length+" questions":"5 questions")+'</span></div></div><span class="heroimgcredit">Orbital relay · DLVU</span></section>'+
+    '<div class="columns"><section><div class="rowhead"><h2>Training modes</h2></div><div class="mode-list">'+modeButton("practice","grid","var(--lav)","Mixed expedition","A fresh route through five exam skills")+modeButton("lab","wave","var(--peach)","Signal lab","Tune a Gaussian by hand · 3 puzzles")+modeButton("review","review","var(--mint)","Review flight",due?due+" skills ready to revisit":"Spaced practice for skills you have flown")+modeButton("exam","flag","var(--peach)","Exam simulation","40 questions · feedback at the finish")+'</div></section><section><div class="rowhead"><h2>Daily quests</h2></div><div class="questcard">'+quests()+'</div></section></div><section class="sector-section"><div class="rowhead"><h2>Explore sectors</h2>'+button("sectors","View all 8","textbtn")+'</div><div class="sectors">'+["grad","conv","seq","diff"].map(sectorTile).join("")+'</div></section>';
+  }
+  function sectors(){return pageIntro("Sector map","Choose a lecture topic for a five-question run. Progress bars count skills recalled correctly again on a later scheduled day.")+'<div class="sectors">'+Object.keys(regions).map(sectorTile).join("")+'</div>';}
+  function sector(t){const [name,subject,art,c]=regions[t],qs=all.filter(q=>q.topic===t);return '<div class="runarea">'+button("sectors","All sectors","textbtn")+'<div class="panel" style="margin-top:12px"><div class="qtag" style="--accent:'+c+'">'+sprite(art,c)+subject+'</div><h1>'+name+'</h1><p class="sub">'+qs.length+' question families · '+masteredCount(t)+' mastered</p><div class="configuration"><button class="primary" data-start="sector" data-topic="'+t+'">'+icon("play",16)+'Launch sector run</button></div></div><div class="panel"><h2>Skills in this sector</h2>'+[...new Set(qs.map(q=>q.skill))].map(esc).join(' · ')+'</div></div>';}
+  function collection(){return pageIntro("Artifact collection","Earn each sector’s artifact by answering one recall, one combination, and one application question correctly there.")+'<div class="board">'+Object.entries(regions).map(([t,[name,,art,c]])=>{const types=relicTypes(t);return '<article class="archivecard '+(types.size<3?"locked":"")+'">'+sprite(art,c)+'<div><div class="micro" style="color:'+c+'">'+name+'</div><h3>'+relics[t]+'</h3><small>'+(types.size===3?"Collected":(["Recall","Combination","Application"].filter(v=>!types.has(v)).join(" + ")+" remaining"))+'</small></div></article>';}).join("")+'</div><div class="panel" style="margin-top:15px"><div class="spread"><div><h2>Signal tuner patch</h2><p class="muted">'+(labState().cleared.length===3?'Collected · all three Gaussian puzzles solved':labState().cleared.length+' / 3 Gaussian puzzles solved')+'</p></div>'+button('lab','Open signal lab','smallbtn')+'</div></div>';}
+  const metric=(v,label)=>'<div class="metric"><b>'+v+'</b><small>'+label+'</small></div>';
+  function log(){
+    const days=Array.from({length:7},(_,i)=>offset(day(),i-6)),thisWeek=s.log.filter(e=>e.day>=days[0]), spaced=thisWeek.filter(e=>e.spaced), due=SR.reviewIds(s,day()).length,mostRecent=s.runs.slice(-8).reverse();
+    return pageIntro("Flight log","Track your practice across the semester and carry your progress between browsers.")+'<div class="metrics">'+metric(new Set(thisWeek.map(e=>e.day)).size+" / 7","Practice days this week")+metric(spaced.length?Math.round(spaced.filter(e=>e.correct).length/spaced.length*100)+"%":"—","Due-review accuracy this week")+metric(masteredCount(),"Skills mastered")+'</div><section class="panel"><div class="spread"><h2>Last seven days</h2><span class="counter">'+due+' due for review</span></div><div class="week">'+days.map(d=>'<div class="day '+(s.log.some(e=>e.day===d)?"active ":"")+(d===day()?"today":"")+'" title="'+d+'">'+new Date(d+'T12:00:00').toLocaleDateString("en-GB",{weekday:"short"})+'</div>').join("")+'</div><p class="muted">'+(spaced.length?spaced.filter(e=>e.correct).length+" correct from "+spaced.length+" scheduled attempts.":"Your first delayed review will appear here after you return on a scheduled day.")+'</p></section><section class="panel"><h2>Recent flights</h2>'+(mostRecent.length?'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Mode</th><th>Score</th><th>XP</th></tr></thead><tbody>'+mostRecent.map(r=>'<tr><td>'+esc(r.day)+'</td><td>'+labels[r.mode]+'</td><td>'+r.score+' / '+r.total+'</td><td>'+r.xp+'</td></tr>').join("")+'</tbody></table></div>'+(s.lastDebrief?button('last','Reopen latest debrief','textbtn'):''):'<p class="muted">Finish your first flight to record a score.</p>')+'</section><section class="panel"><h2>Semester toolkit</h2><p class="muted">Progress saves in this browser. Export a backup to move it to another device. The CSV records each attempt for your semester review.</p><div class="configuration">'+button("backup","Export backup","smallbtn","download")+button("restore","Import backup","smallbtn")+button("csv","Download attempts CSV","smallbtn")+button("guide","Course design playbook","smallbtn","book")+button("sound","Sound "+(s.sound?"on":"off"),"smallbtn",s.sound?"sound":"mute")+'</div></section>';
+  }
+  const targets=[
+    {mu:4,sd:2,g:.75,n:0,lock:"n",name:"Catch the carrier",task:"Move the pulse until its center reaches the target. Noise is off."},
+    {mu:2,sd:1,g:1,n:1.5,lock:"g",name:"Widen the signal",task:"Hold the center steady. Add independent noise until the curve has the target width."},
+    {mu:4,sd:2,g:.25,n:1,lock:"",name:"Recover the beacon",task:"Tune both controls to match the target center and width."}
+  ];
+  function labState(){
+    if(!s.lab||!Number.isInteger(s.lab.stage)||s.lab.stage<0||s.lab.stage>2||!Array.isArray(s.lab.cleared))s.lab={stage:0,g:.5,n:.5,solved:false,note:"",cleared:[]};
+    const l=s.lab,t=targets[l.stage];for(const k of ["g","n"])if(!Number.isFinite(l[k]))l[k]=.5;
+    if(t.lock)l[t.lock]=t[t.lock];return l;
+  }
+  function labParams(t,g,n){return {m:t.mu*g,d:Math.sqrt((t.sd*g)**2+n*n)};}
+  function pretty(v){return Number(v.toFixed(3));}
+  function scope(t,l){
+    const target=labParams(t,t.g,t.n),now=labParams(t,l.g,l.n);
+    function path(o){
+      const xy=[];
+      if(o.d===0){const x=(o.m+5)*40;return "M0 128 L"+x+" 128 L"+x+" 11 L"+x+" 128 L600 128";}
+      for(let i=0;i<=600;i+=2){const z=((i/40-5)-o.m)/o.d;const y=128-106*Math.exp(-.5*z*z);xy.push((i?"L":"M")+i+" "+y.toFixed(2));}return xy.join(" ");
+    }
+    const grid=[-4,-2,0,2,4,6,8].map(x=>'<line x1="'+((x+5)*40)+'" y1="8" x2="'+((x+5)*40)+'" y2="130"/><text x="'+((x+5)*40)+'" y="146">'+x+'</text>').join("");
+    return '<svg viewBox="0 0 600 153" role="img" aria-label="Target and live Gaussian profiles, normalized to equal peak height."><g stroke="#313746" fill="#adb1bf" font-size="12" font-family="monospace" text-anchor="middle">'+grid+'</g><path d="'+path(target)+'" fill="none" stroke="#faae89" stroke-width="4" stroke-dasharray="7 6"/><path d="'+path(now)+'" fill="none" stroke="#97f4d0" stroke-width="2.5"/></svg>';
+  }
+  function updateScope(){
+    const l=labState(),t=targets[l.stage],v=labParams(t,l.g,l.n);document.querySelector("#scope").innerHTML=scope(t,l);
+    document.querySelector("#liveval").textContent="μ = "+pretty(v.m)+" · SD = "+pretty(v.d);
+    for(const k of ["g","n"])document.querySelector("#out"+k).textContent=pretty(l[k]);
+    document.querySelector("#labnote").textContent=l.note||"";
+  }
+  function labView(){
+    const l=labState(),t=targets[l.stage],v=labParams(t,l.g,l.n),goal=labParams(t,t.g,t.n);
+    const knob=(k,title,max)=>'<label class="knob"><span>'+title+' <output id="out'+k+'">'+pretty(l[k])+'</output></span><input aria-label="'+title+'" type="range" min="0" max="'+max+'" step=".25" value="'+l[k]+'" data-knob="'+k+'" '+(l.solved||t.lock===k?"disabled":"")+'></label>';
+    return '<div class="runarea">'+pageIntro("Signal lab","Shape a Gaussian signal by shrinking the old noise and adding fresh noise.")+'<article class="question"><div class="spread"><span class="runeyebrow">'+icon("wave",17)+'GAUSSIAN TUNER</span><span class="counter">Puzzle '+(l.stage+1)+' / 3</span></div><h2>'+t.name+'</h2><p>'+t.task+'</p><p class="muted" style="margin-top:7px">Incoming signal · mean '+t.mu+', SD '+t.sd+'. The curves have equal display heights.</p><div class="scope" id="scope">'+scope(t,l)+'</div><div class="scopelegend"><span>Target · μ = '+pretty(goal.m)+' · SD = '+pretty(goal.d)+'</span><span>Live · <b id="liveval">μ = '+pretty(v.m)+' · SD = '+pretty(v.d)+'</b></span></div><div class="knobs">'+knob("g","Shrink γ",1)+knob("n","Noise σ",2)+'</div><div id="labnote" class="muted" aria-live="polite">'+esc(l.note)+'</div>'+(l.solved?'<div class="feedback"><strong>'+icon("check",18)+' Signal locked</strong><p>The old noise amplitude becomes γ × '+t.sd+' = '+pretty(t.g*t.sd)+'. Independent noise contributes σ² = '+pretty(t.n*t.n)+'. The combined SD is √('+pretty((t.g*t.sd)**2)+' + '+pretty(t.n*t.n)+') = '+pretty(goal.d)+'.</p><a href="https://dlvu.github.io/diffusion/" target="_blank" rel="noopener">Diffusion lecture</a></div>':'')+'<div class="submitrow">'+button("home","Flight deck","textbtn")+(l.solved?button("labnext",l.stage===2?"Replay lab":"Next puzzle","primary"):button("lablock","Lock signal","primary","target"))+'</div></article></div>';
+  }
+  function gradeLab(){const l=labState(),t=targets[l.stage];if(l.solved)return;const now=labParams(t,l.g,l.n),goal=labParams(t,t.g,t.n);
+    if(l.g===t.g&&l.n===t.n){l.solved=true;l.note="";if(!l.cleared.includes(l.stage))l.cleared.push(l.stage);tone(true);save();render();}
+    else{l.note=Math.abs(now.m-goal.m)>.001?"The center is "+(now.m>goal.m?"too far right. Reduce":"too far left. Increase")+" γ first.":"The center matches. "+(now.d>goal.d?"Reduce":"Increase")+" the noise to match the width.";save();updateScope();}
+  }
+  function emptyReview(){const future=Object.values(s.cards).map(c=>c.due).filter(d=>d>day()).sort()[0];return '<div class="runarea"><section class="panel empty">'+icon("check",36)+'<h2>Review queue clear</h2><p class="muted">'+(future?"Next scheduled review: "+future+".":"Play a run to start your review queue. Missed questions can be retried today.")+'</p><button class="primary" data-start="practice">Play mixed expedition</button></section></div>';}
+  function runView(){
+    const r=s.active,q=r.questions[r.index],res=r.results[r.index],exam=r.mode==="exam",boss=!exam&&r.mode!=="review"&&r.index===r.questions.length-1,region=regions[q.topic];
+    const hint=q.options?"Keys 1–4 select · Enter confirms":"Enter a number · Enter confirms";
+    const title=r.mode==="sector"?region[0]:labels[r.mode];
+    const input=q.options?'<div class="answers" role="group" aria-label="Answer choices">'+q.options.map((o,i)=>{
+      const sel=(res?res.value:selection)===o,graded=res&&!exam;
+      return '<button class="option '+(sel?"selected ":"")+(graded&&o===q.answer?"right":graded&&sel?"wrong":"")+'" data-option="'+i+'" aria-pressed="'+sel+'" '+(res?"disabled":"")+'><span class="key">'+(graded&&o===q.answer?icon("check",16):i+1)+'</span><span>'+esc(o)+'</span></button>';}).join("")+'</div>':
+    '<label class="promptlabel muted" for="numeric">Your numerical answer</label><input id="numeric" class="entry" autocomplete="off" inputmode="decimal" placeholder="Type a number" value="'+attr(res?res.value:selection??"")+'" '+(res?"disabled":"")+'>';
+    const feedback=res&&!exam?'<section class="feedback '+(res.correct?"":"missed")+'" role="status"><strong>'+icon(res.correct?"check":"review",19)+' '+(res.correct?"Signal acquired"+(res.xp?" · +"+res.xp+" XP":""):"Signal recovered")+'</strong>'+(!res.correct?'<p><b>Correct answer</b> · '+esc(q.answer)+'</p>':'')+'<p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">Open lecture reference</a></section>':"";
+    const smallStatus=res&&res.chain>1&&res.correct&&!exam?res.chain+" correct in a row":res?"Answer recorded":exam?"Feedback after question 40":hint;
+    return '<div class="runarea"><div class="runhead"><div class="spread"><div><div class="runeyebrow">'+icon(boss?"flag":"wave",17)+(boss?"FINAL ENCOUNTER":exam?"EXAM MODE":"IN FLIGHT")+'</div><h1>'+esc(title)+'</h1></div>'+button("pause","Pause","smallbtn","pause")+'</div><div class="runprogress" aria-label="Question '+(r.index+1)+' of '+r.questions.length+'">'+r.questions.map((_,i)=>'<i class="'+(i===r.index?"here":i<r.results.length?(exam?"here":r.results[i].correct?"hit":"miss"):"")+'"></i>').join("")+'</div></div><article class="question"><div class="spread"><div class="qtag" style="--accent:'+region[3]+'">'+sprite(region[2],region[3])+esc(q.type)+' · '+esc(region[0])+'</div><span class="counter">'+(r.index+1)+' / '+r.questions.length+'</span></div><h2>'+esc(q.prompt)+'</h2>'+input+feedback+'<div class="submitrow"><span class="counter">'+smallStatus+'</span>'+(res?button("next",r.index===r.questions.length-1?"Finish flight":"Next question","primary"):'<button class="primary" data-act="submit" '+(selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection)))?"disabled":"")+'>'+(exam?"Record answer":"Check answer")+'</button>')+'</div></article></div>';
+  }
+  function summaryView(){
+    const r=finished,m=r.summary,chain=Math.max(0,...r.results.map(x=>x.chain)),earned=r.newRelics||[];
+    return '<div class="runarea"><section class="resultcard resultshero">'+sprite(m.score===m.total?"crystal":"beacon","#97f4d0")+'<div class="eyebrow" style="color:var(--mint)">'+labels[m.mode]+'</div><h1>'+(m.score===m.total?"Perfect transmission.":"Flight complete.")+'</h1><p class="sub">'+(m.score===m.total?"Every answer landed.":(m.total-m.score)+" missed "+(m.total-m.score===1?"answer is":"answers are")+" ready to review.")+'</p><div class="metrics">'+metric(m.score+" / "+m.total,"Correct")+metric("+"+m.xp,"Experience")+metric(chain,"Best combo")+'</div>'+(earned.length?'<p class="medal">'+icon("star",18)+' New artifacts · '+earned.map(t=>relics[t]).join(", ")+'</p>':'')+'<div class="buttonrow">'+(m.score<m.total?'<button class="primary" data-start="review">Review missed skills</button>':'')+button("home","Return to flight deck",m.score===m.total?"primary":"secondary")+'</div></section><section class="panel"><h2>Answer debrief</h2>'+r.questions.map((q,i)=>{const a=r.results[i];return '<details class="reviewdetail"><summary><span class="'+(a.correct?"ok":"no")+'">'+(a.correct?"✓":"×")+'</span> '+(i+1)+'. '+esc(q.skill)+'</summary><p>'+esc(q.prompt)+'</p><p><b>Your answer</b> · '+esc(a.value)+'<br><b>Correct answer</b> · '+esc(q.answer)+'</p><p>'+esc(q.explanation)+'</p><a href="'+attr(q.source)+'" target="_blank" rel="noopener">Open lecture reference</a></details>';}).join("")+'</section></div>';
+  }
+  function render(){let html;
+    if(screen==="run"&&!s.active)screen="home";
+    if(screen==="summary"&&!finished)screen="home";
+    switch(screen){case "run":html=runView();break;case "summary":html=summaryView();break;case "collection":html=collection();break;case "log":html=log();break;case "sectors":html=sectors();break;case "sector":html=sector(inspection);break;case "lab":html=labView();break;case "review":html=emptyReview();break;default:html=home();}
+    shell(html);
+  }
+  function go(to){screen=to;selection=null;render();window.scrollTo(0,0);document.querySelector("#main")?.focus({preventScroll:true});}
+  function modal(title,body,buttons){
+    document.querySelector("dialog")?.remove();const dlg=document.createElement("dialog");dlg.innerHTML='<h2>'+esc(title)+'</h2><p class="sub">'+esc(body)+'</p><div class="buttonrow">'+buttons.map(([label,cls],i)=>'<button data-idx="'+i+'" class="'+cls+'">'+esc(label)+'</button>').join("")+'</div>';
+    document.body.append(dlg);dlg.addEventListener("close",()=>dlg.remove());dlg.addEventListener("click",e=>{const b=e.target.closest("[data-idx]");if(b){const fn=buttons[Number(b.dataset.idx)][2];dlg.close();fn?.();}});dlg.showModal();
+  }
+  function launch(mode,topic){
+    if(mode==="lab"){go("lab");return;}
+    if(s.active){modal("A flight is paused","Resume it, or end it to start your selected mode. Ending a practice flight keeps checked answers. An unfinished exam has no score.",[["Resume flight","primary",()=>go("run")],["End and switch","danger",()=>{s.active=null;save();launch(mode,topic);}],["Cancel","secondary"]]);return;}
+    const r=SR.start(s,mode,topic,day());
+    if(!r){go("review");return;}
+    r.priorRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3);
+    save();go("run");
+  }
+  function choose(i){const r=s.active;if(!r||r.results[r.index])return;const o=r.questions[r.index].options;if(!o||i>=o.length)return;selection=o[i];render();document.querySelector('[data-option="'+i+'"]')?.focus({preventScroll:true});}
+  function submit(){if(answerLocked||!s.active)return;const r=s.active,q=r.questions[r.index];if(r.results[r.index]||selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection))))return;
+    answerLocked=true;const e=SR.respond(s,selection);save();if(r.mode==="exam"){advance();}else{tone(e.correct);render();document.querySelector('[data-act="next"]')?.focus({preventScroll:true});}answerLocked=false;
+  }
+  function advance(){const r=SR.next(s);save();selection=null;
+    if(r){r.newRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3&&!r.priorRelics?.includes(t));finished=r;s.lastDebrief={...r};save();go("summary");}
+    else{go("run");}
+  }
+  function download(name,contents,type){const url=URL.createObjectURL(new Blob([contents],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+  function restore(){const input=document.createElement("input");input.type="file";input.accept=".json,application/json";input.onchange=async()=>{try{if(!input.files[0]||input.files[0].size>25000000)throw Error();const v=JSON.parse(await input.files[0].text());if(!validState(v))throw Error();delete v.lastDebrief;modal("Restore this backup?","This replaces this browser’s progress with "+v.xp+" XP and "+v.runs.length+" completed flights.",[["Restore backup","primary",()=>{s=v;finished=null;save();go("log");toast("Backup restored.");}],["Cancel","secondary"]]);}catch{toast("This file is not a valid Signal Run backup.");}};input.click();}
+  function action(act){
+    if(act==="lab"){go("lab");return;}
+    if(act==="lablock"){gradeLab();return;}
+    if(act==="labnext"){const l=labState();l.stage=(l.stage+1)%3;l.g=0.5;l.n=0.5;l.solved=false;l.note="";save();go("lab");return;}
+    if(nav.some(x=>x[0]===act)){go(act);return;}
+    switch(act){case "resume":go("run");break;case "pause":save();go("home");toast("Flight paused. Resume from the flight deck.");break;case "submit":submit();break;case "next":advance();break;case "sound":s.sound=!s.sound;save();render();if(s.sound)tone(true);break;
+    case "guide":if(globalThis.embeddedPlaybook)download("Semester-Game-Playbook.md",globalThis.embeddedPlaybook,"text/markdown");else{const a=document.createElement("a");a.href="Semester-Game-Playbook.md";a.download="Semester-Game-Playbook.md";a.click();}break;
+    case "backup":download("signal-run-"+day()+".json",JSON.stringify(s),"application/json");break;case "restore":restore();break;
+    case "csv":{const columns=["day","id","topic","type","mode","correct","spaced","xp"];download("signal-run-attempts-"+day()+".csv",[columns,...s.log.map(e=>columns.map(k=>e[k]))].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv");break;}
+    case "last":if(s.lastDebrief){finished=s.lastDebrief;go("summary");}break;}
+  }
+  root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.dataset.act)action(b.dataset.act);else if(b.dataset.start)launch(b.dataset.start,b.dataset.topic);else if(b.dataset.sector){inspection=b.dataset.sector;go("sector");}else if(b.dataset.option!==undefined)choose(Number(b.dataset.option));});
+  root.addEventListener("input",e=>{if(e.target.matches("[data-knob]")){const l=labState();l[e.target.dataset.knob]=Number(e.target.value);l.note="";save();updateScope();return;}if(e.target.id!=="numeric")return;selection=e.target.value;const b=root.querySelector('[data-act="submit"]');if(b)b.disabled=!Number.isFinite(SR.numeric(selection));});
+  document.addEventListener("keydown",e=>{if(screen!=="run"||!s.active||document.querySelector("dialog[open]")||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+    const r=s.active;if(/^[1-4]$/.test(e.key)&&r.questions[r.index].options&&!r.results[r.index]){e.preventDefault();choose(+e.key-1);}
+    if(e.key==="Enter"&&(!e.target.closest("button")||e.target.matches("[data-option],[data-act=submit],[data-act=next]"))){e.preventDefault();if(r.results[r.index])advance();else submit();}
+  });
+  window.addEventListener("storage",e=>{if(e.key!==storageKey||!e.newValue)return;try{const v=JSON.parse(e.newValue);if(validState(v)){s=v;selection=null;render();}}catch{}});
+  render();
+})();

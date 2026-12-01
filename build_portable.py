@@ -1,0 +1,28 @@
+"""Bundle the static game for offline use. Only the Python standard library is needed."""
+import argparse
+import base64
+import json
+from pathlib import Path
+import re
+
+def build(destination):
+    dist = Path(__file__).resolve().parent / "dist"
+    destination.mkdir(parents=True, exist_ok=True)
+    index = (dist / "index.html").read_text()
+    picture = base64.b64encode((dist / "landscape.png").read_bytes()).decode("ascii")
+    css = (dist / "style.css").read_text()
+    # Declare the image once even though desktop and mobile use different gradients.
+    css = css.replace("url('landscape.png')", "var(--orbital-landscape)")
+    css = ":root{--orbital-landscape:url('data:image/png;base64," + picture + "')}\n" + css
+    index = index.replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
+    playbook = (dist / "Semester-Game-Playbook.md").read_text()
+    script = "<script>globalThis.embeddedPlaybook=" + json.dumps(playbook).replace("<", "\\u003c") + "</script>"
+    index = index.replace('<script src="concepts.js">', script + '<script src="concepts.js">')
+    index = re.sub(r'<script src="([^"]+)"></script>', lambda m: "<script>\n" + (dist / m[1]).read_text() + "\n</script>", index)
+    (destination / "Signal-Run.html").write_text(index)
+    (destination / "Semester-Game-Playbook.md").write_text(playbook)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path)
+    build(parser.parse_args().destination)
