@@ -21,7 +21,7 @@
     for (const [slug, skill, prompt, answer, wrong1, wrong2, wrong3, explanation] of rows) {
       const options = [wrong1, wrong2, wrong3];
       options.splice((concepts.length * 3 + 1) % 4, 0, answer);
-      concepts.push({id: 'c-' + slug, topic, type, prompt, answer, options, explanation, skill, source: sources[source]});
+      concepts.push({id: 'c-' + slug, topic, type, prompt, answer, options, explanation, skill, source: sources[source] + ((globalThis.slideMap || {})['c-' + slug] || '')});
     }
   }
 

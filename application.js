@@ -22,7 +22,7 @@ globalThis.makeApplications = function makeApplications(seed = 0) {
   function card(id, topic, skill, prompt, answer, explanation, distractors = null, anchor = '') {
     answer = String(answer);
     bank.push({id:'app-' + id, topic, type:'Application', skill, prompt, answer,
-      options:distractors ? shuffle([answer, ...distractors]) : null, explanation, source:base + pages[topic] + anchor});
+      options:distractors ? shuffle([answer, ...distractors]) : null, explanation, source:base + pages[topic] + ((globalThis.slideMap || {})['app-' + id] || anchor)});
   }
 
   function scoreAlternatives(...values) {
