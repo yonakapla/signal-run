@@ -4,7 +4,7 @@
   "description": "Short spaced-review runs for course practice.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "theme_color": "#11131b",
   "background_color": "#11131b",
   "icons": [
