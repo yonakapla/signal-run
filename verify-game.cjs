@@ -78,4 +78,12 @@ for(const file of ["index.html","app.js","Semester-Game-Playbook.md"]){
   const text=fs.readFileSync(path.join(dir,file),"utf8").replace(/dlvu\.github\.io/g,"").replace("signal-run-dlvu-v1","");
   assert.ok(!/dlvu/i.test(text),file+" still names the course code");
 }
+const manifest=JSON.parse(fs.readFileSync(path.join(dir,"manifest.webmanifest"),"utf8"));
+assert.deepEqual([manifest.name,manifest.short_name,manifest.display,manifest.start_url,manifest.scope,manifest.theme_color,manifest.background_color],
+  ["Signal Run","Signal Run","standalone","./","./","#11131b","#11131b"]);
+const pngSize=file=>{const b=fs.readFileSync(path.join(dir,file));return b.readUInt32BE(16)+"x"+b.readUInt32BE(20);};
+for(const icon of manifest.icons)assert.equal(pngSize(icon.src),icon.sizes);
+assert.equal(pngSize("apple-touch-icon.png"),"180x180");
+const page=fs.readFileSync(path.join(dir,"index.html"),"utf8");
+assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
 console.log("Passed: 111 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
