@@ -114,13 +114,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopClock();else if(screen==="run")render();});
   window.addEventListener("pagehide",stopClock);
   window.addEventListener("pageshow",startClock);
-  function sourceLabel(q){
-    const u=new URL(q.source),part=u.hash.match(/(slide-|page=)(\d+)/);
-    const decks={cnns:"Convolutions",sa:"Attention",vae:"Latent variables",tools:"Training tools",rl:"Reinforcement learning"};
-    const deck=u.pathname.split("/")[1];
-    const title=decks[deck]||({pdfs:q.skill,slides:q.skill}[deck])||deck;
-    return esc(title.charAt(0).toUpperCase()+title.slice(1)+(part?" · "+(part[1]==="slide-"?"slide ":"PDF p. ")+Number(part[2]):""));
-  }
+  const sourceLabel=q=>esc(SR.lectureLabel(q.source));
   function timeNote(res){
     if(!Number.isFinite(res.ms))return "";
     if(res.quick&&res.xp)return '<p class="pace quick">'+icon("bolt",16)+' Quick recall in '+seconds(res.ms)+' · +'+SR.speedBonus+' XP</p>';
@@ -140,11 +134,12 @@
     const smallStatus=res&&res.chain>1&&res.correct&&!exam?'<span class="flame" style="--chain:'+Math.min(res.chain,6)+'">'+icon("fire",16)+res.chain+' in a row</span>':res?"Answer recorded":exam?"Feedback after question 40":hint;
     return '<div class="runarea"><div class="runhead"><div class="spread"><div><div class="runeyebrow">'+icon(boss?"flag":"wave",17)+(climbing(r)?stageNames[r.index]?.toUpperCase()||"IN FLIGHT":boss?"FINAL ENCOUNTER":exam?"EXAM MODE":"IN FLIGHT")+'</div><h1>'+esc(title)+'</h1></div>'+button("pause","Pause","smallbtn","pause")+'</div><div class="runprogress" aria-label="Question '+(r.index+1)+' of '+r.questions.length+'">'+r.questions.map((_,i)=>'<i class="'+(i===r.index?"here":i<r.results.length?(exam?"here":r.results[i].correct?"hit":"miss"):"")+'"></i>').join("")+'</div></div><article class="question" style="--depth:'+(climbing(r)?r.index:0)+'">'+(q.type==="Recall"&&!res&&!exam?'<div class="timerbar" aria-hidden="true"><i style="animation-delay:-'+(elapsed(r)/1000).toFixed(2)+'s"></i></div>':'')+'<div class="spread"><div class="qtag" style="--accent:'+region[3]+'">'+sprite(region[2],region[3])+esc(q.type)+' · '+esc(region[0])+(levelNames[q.difficulty]?' · '+levelNames[q.difficulty]:'')+'</div><span class="counter">'+(r.index+1)+' / '+r.questions.length+'</span></div><h2>'+esc(q.prompt)+'</h2>'+input+feedback+'<div class="submitrow"><span class="counter">'+smallStatus+'</span>'+(res?button("next",r.index===r.questions.length-1?"Finish flight":"Next question","primary"):'<button class="primary" data-act="submit" '+(selection===null||(!q.options&&!Number.isFinite(SR.numeric(selection)))?"disabled":"")+'>'+(exam?"Record answer":"Check answer")+'</button>')+'</div></article></div>';
   }
+  const slowNote=n=>n?'<p>'+n+' right-but-slow '+(n===1?'answer comes':'answers come')+' back sooner.</p>':'';
   function paceSummary(r){
     const timed=r.results.map((e,i)=>({...e,skill:r.questions[i].skill})).filter(e=>Number.isFinite(e.ms)).sort((a,b)=>a.ms-b.ms);
     if(!timed.length)return "";
     const sum=timed.reduce((n,e)=>n+e.ms,0),first=timed[0],last=timed.at(-1);
-    return '<div class="pacereport"><strong>Active answer time</strong><p>'+seconds(sum)+' total · '+seconds(sum/timed.length)+' average across '+timed.length+' timed answers</p><p>Fastest: '+esc(first.skill)+' ('+seconds(first.ms)+'). Slowest: '+esc(last.skill)+' ('+seconds(last.ms)+').</p><p>Correct above the pace target: '+timed.filter(e=>e.slow).length+'.</p></div>';
+    return '<div class="pacereport"><strong>Active answer time</strong><p>'+seconds(sum)+' total · '+seconds(sum/timed.length)+' average across '+timed.length+' timed answers</p><p>Fastest: '+esc(first.skill)+' ('+seconds(first.ms)+'). Slowest: '+esc(last.skill)+' ('+seconds(last.ms)+').</p>'+slowNote(timed.filter(e=>e.slow).length)+'</div>';
   }
   function versus(r){
     const c=r.challenge;if(!c)return '';

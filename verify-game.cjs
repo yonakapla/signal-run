@@ -67,6 +67,11 @@ for(const q of sample){
   assert.ok(link,q.id);assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
 assert.equal(engine.todayXp(s,tomorrow),75);assert.equal(engine.todayXp(s,engine.offset(day,40)),0);assert.equal(engine.dailyGoal,50);
+// Lecture links name the lecture, for web pages and PDFs alike.
+assert.equal(engine.lectureLabel("https://dlvu.github.io/slides/dlvu.lecture11.pdf#page=4"),"Deep reinforcement learning · page 4");
+assert.equal(engine.lectureLabel("https://dlvu.github.io/graphs/#slide-012"),"Graph networks · slide 12");
+assert.equal(engine.lectureLabel("https://dlvu.github.io/vae/"),"Latent variables");
+for(const q of sample)assert.ok(!engine.lectureLabel(q.source).startsWith("Lecture"),q.id+" has no lecture title: "+q.source);
 // Daily and challenge runs climb: warm-up, two step-ups, one deep question, then a calculation boss.
 for(let n=0;n<60;n++){
   const d=engine.offset(day,n),run=engine.start(engine.fresh(),"daily",null,d);
