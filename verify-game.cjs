@@ -66,6 +66,31 @@ for(const q of sample){
   if(slideMap[q.id])assert.ok(q.source.endsWith(slideMap[q.id]),q.id);
   if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
+// Exam countdown: reviews never land after the exam, and the last days fill review runs with weak skills.
+assert.equal(engine.fresh().examDay,"2026-12-15");
+assert.equal(engine.daysToExam(engine.fresh(),day),14);
+{
+  const c=engine.fresh();c.examDay=engine.offset(day,10);
+  const q=sample.find(x=>x.options);c.cards[q.id]={day:engine.offset(day,-20),due:day,level:4};
+  engine.start(c,"review",null,day);engine.respond(c,q.answer,day);engine.next(c,day);
+  assert.equal(c.cards[q.id].level,5);
+  assert.ok(c.cards[q.id].due<=engine.offset(day,5),"review was scheduled after the exam: "+c.cards[q.id].due);
+  const after=engine.fresh();after.examDay=engine.offset(day,-1);after.cards[q.id]={day:engine.offset(day,-20),due:day,level:4};
+  engine.start(after,"review",null,day);engine.respond(after,q.answer,day);engine.next(after,day);
+  assert.equal(after.cards[q.id].due,engine.offset(day,30));
+}
+{
+  const c=engine.fresh();c.examDay=engine.offset(day,2);
+  const seen=sample.filter(x=>x.options).slice(0,7);
+  seen.forEach((q,i)=>{c.cards[q.id]={day:engine.offset(day,-3),due:i===0?day:engine.offset(day,5),level:i===0?1:1+i%4};});
+  const cram=engine.start(c,"review",null,day);
+  assert.equal(cram.questions.length,5);
+  assert.ok(cram.questions.some(q=>q.id===seen[0].id));
+  assert.ok(cram.questions.every(q=>c.cards[q.id]));
+  const calm=engine.fresh();calm.examDay=engine.offset(day,9);calm.cards={...c.cards};
+  assert.equal(engine.start(calm,"review",null,day).questions.length,1);
+}
+assert.equal(stateApiProbe(),true);
 const byId=new Map(sample.map(q=>[q.id,q]));
 assert.equal(byId.get("c-reparam").source,"https://dlvu.github.io/pdfs/lecture07.UnsupervisedRepresentation.unannotated.pdf#page=19");
 assert.equal(byId.get("c-lazy-opt").source,"https://dlvu.github.io/backpropagation/#slide-087");
@@ -91,6 +116,7 @@ for(const [id,link] of Object.entries(derivationFollowUps)){
   assert.equal(q.type,"Application",id);
 }
 const stateApi=vm.runInContext("SignalRunState",context);
+function stateApiProbe(){const old={...engine.fresh()};delete old.examDay;const r=vm.runInContext("SignalRunState",context).restore(old);return r.state.examDay==="2026-12-15";}
 const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
 const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
   active:{mode:"daily",topic:"",day,questions:[legacyQuestion],results:[],index:0,seed:1,started:1}};

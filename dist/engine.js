@@ -33,7 +33,19 @@ const SR = (() => {
     return out;
   }
   const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)];
-  function fresh(){return {version:1,xp:0,log:[],cards:{},runs:[],active:null,sound:false};}
+  const defaultExamDay="2026-12-15";
+  function fresh(){return {version:1,xp:0,log:[],cards:{},runs:[],active:null,sound:false,examDay:defaultExamDay};}
+  function daysBetween(from,to){
+    const [a,b]=[from,to].map(d=>{const [y,m,x]=d.split("-").map(Number);return Date.UTC(y,m-1,x);});
+    return Math.round((b-a)/86400000);
+  }
+  function daysToExam(s,day=dateKey()){return daysBetween(day,s.examDay||defaultExamDay);}
+  // Before the exam, cap each interval at half the time left so every skill comes back at least once more.
+  function examInterval(s,day,interval){
+    const left=daysToExam(s,day);
+    return left>1?Math.min(interval,Math.max(1,Math.floor(left/2))):interval;
+  }
+  function cramming(s,day){const left=daysToExam(s,day);return left>=0&&left<=3;}
   function reviewIds(s,day){return Object.keys(s.cards).filter(id=>s.cards[id].due<=day);}
   function mastered(s,id){return (s.cards[id]?.level||0)>=2;}
   function start(s,mode,topic,day=dateKey(),nonce=Date.now()){
@@ -66,7 +78,9 @@ const SR = (() => {
     if(mode==="exam"){
       for(const [type,n] of [["Recall",13],["Combination",14],["Application",13]])pick(pool.filter(q=>q.type===type),n,true);
     }else if(mode==="review"){
-      pick(priority.filter(q=>s.cards[q.id]?.due<=day).sort((a,b)=>s.cards[a.id].level-s.cards[b.id].level),5,true);
+      const weakestFirst=(a,b)=>s.cards[a.id].level-s.cards[b.id].level;
+      pick(priority.filter(q=>s.cards[q.id]?.due<=day).sort(weakestFirst),5,true);
+      if(cramming(s,day))pick(priority.filter(q=>s.cards[q.id]).sort(weakestFirst),5-deck.length,true);
     }else{
       const src=mode==="daily"?pool:priority;
       const boss=src.find(q=>q.type==="Application")||src.find(q=>q.type==="Combination");
@@ -99,7 +113,7 @@ const SR = (() => {
     const spaced=!!old&&day>old.day&&day>=old.due;
     const level=correct?(!old||old.level===0?1:Math.min(5,old.level+(spaced?1:0))):0;
     const intervals=[0,1,3,7,14,30];
-    const due=correct&&old?.level===level&&old.due>day?old.due:offset(day,intervals[level]);
+    const due=correct&&old?.level===level&&old.due>day?old.due:offset(day,examInterval(s,day,intervals[level]));
     const priorToday=s.log.some(e=>e.day===day&&e.id===q.id&&e.correct);
     const xp=correct&&!priorToday?10+(spaced?5:0):0;
     const e={id:q.id,topic:q.topic,type:q.type,mode:r.mode,day,correct,spaced,xp};
@@ -129,5 +143,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,daysToExam,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
 })();
