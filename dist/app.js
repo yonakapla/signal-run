@@ -6,19 +6,11 @@
   const relics={core:"Survey dish",grad:"Gradient crystal",conv:"Kernel chip",seq:"Echo antenna",latent:"Latent pearl",graph:"Node lattice",rl:"Policy rocket",diff:"Nebula ring"};
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const attr=esc;
-  const all=SR.bank(0),known=new Map(all.map(q=>[q.id,q]));
+  const all=SR.bank(0);
   const day=()=>dateKey();
-  function validState(v){
-    if(!(v&&v.version===1&&Number.isSafeInteger(v.xp)&&v.xp>=0&&Array.isArray(v.log)&&Array.isArray(v.runs)&&v.cards&&typeof v.cards==="object"))return false;
-    const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d);
-    const validEvt=e=>e&&known.has(e.id)&&validDay(e.day)&&typeof e.correct==="boolean"&&typeof e.xp==="number"&&regions[e.topic]&&Object.hasOwn(labels,e.mode);
-    const validRun=r=>r&&validDay(r.day)&&Object.hasOwn(labels,r.mode)&&Number.isInteger(r.score)&&Number.isInteger(r.total)&&r.total>0&&r.score>=0&&r.score<=r.total;
-    const active=v.active;
-    if(active&&!(Object.hasOwn(labels,active.mode)&&validDay(active.day)&&Number.isSafeInteger(active.seed)&&Array.isArray(active.questions)&&active.questions.length>0&&active.questions.length<=40&&active.questions.every(q=>q&&known.has(q.id)&&q.topic===known.get(q.id).topic&&typeof q.prompt==="string"&&typeof q.answer==="string"&&q.source===known.get(q.id).source&&(!q.options||Array.isArray(q.options)&&q.options.every(x=>typeof x==="string")&&q.options.includes(q.answer)))&&Number.isInteger(active.index)&&active.index>=0&&active.index<active.questions.length&&Array.isArray(active.results)&&active.results.length>=active.index&&active.results.length<=active.index+1&&active.results.every(validEvt)))return false;
-    return v.log.every(validEvt)&&v.runs.every(validRun)&&Object.entries(v.cards).every(([k,c])=>known.has(k)&&c&&validDay(c.due)&&validDay(c.day)&&Number.isInteger(c.level)&&c.level>=0&&c.level<=5);
-  }
   let s=SR.fresh(),storageProblem=false;
-  try{const raw=localStorage.getItem(storageKey);if(raw){const v=JSON.parse(raw);if(validState(v))s=v;else storageProblem=true;}}catch{storageProblem=true;}
+  let droppedActive=false;
+  try{const raw=localStorage.getItem(storageKey);if(raw){const r=SignalRunState.restore(JSON.parse(raw));if(r){s=r.state;droppedActive=r.droppedActive;}else storageProblem=true;}}catch{storageProblem=true;}
   let screen="home",selection=null,finished=null,inspection=null,toastTimer,answerLocked=false;
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(s));}catch{storageProblem=true;}}
   function toast(msg){const t=document.querySelector("#toast");t.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.textContent="";},2700);}
@@ -141,7 +133,7 @@
     else{go("run");}
   }
   function download(name,contents,type){const url=URL.createObjectURL(new Blob([contents],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-  function restore(){const input=document.createElement("input");input.type="file";input.accept=".json,application/json";input.onchange=async()=>{try{if(!input.files[0]||input.files[0].size>25000000)throw Error();const v=JSON.parse(await input.files[0].text());if(!validState(v))throw Error();delete v.lastDebrief;modal("Restore this backup?","This replaces this browser’s progress with "+v.xp+" XP and "+v.runs.length+" completed flights.",[["Restore backup","primary",()=>{s=v;finished=null;save();go("log");toast("Backup restored.");}],["Cancel","secondary"]]);}catch{toast("This file is not a valid Signal Run backup.");}};input.click();}
+  function restore(){const input=document.createElement("input");input.type="file";input.accept=".json,application/json";input.onchange=async()=>{try{if(!input.files[0]||input.files[0].size>25000000)throw Error();const restored=SignalRunState.restore(JSON.parse(await input.files[0].text()));if(!restored)throw Error();const v=restored.state;delete v.lastDebrief;modal("Restore this backup?","This replaces this browser’s progress with "+v.xp+" XP and "+v.runs.length+" completed flights.",[["Restore backup","primary",()=>{s=v;finished=null;save();go("log");toast("Backup restored.");}],["Cancel","secondary"]]);}catch{toast("This file is not a valid Signal Run backup.");}};input.click();}
   function action(act){
     if(act==="lab"){go("lab");return;}
     if(act==="lablock"){gradeLab();return;}
@@ -159,6 +151,7 @@
     const r=s.active;if(/^[1-4]$/.test(e.key)&&r.questions[r.index].options&&!r.results[r.index]){e.preventDefault();choose(+e.key-1);}
     if(e.key==="Enter"&&(!e.target.closest("button")||e.target.matches("[data-option],[data-act=submit],[data-act=next]"))){e.preventDefault();if(r.results[r.index])advance();else submit();}
   });
-  window.addEventListener("storage",e=>{if(e.key!==storageKey||!e.newValue)return;try{const v=JSON.parse(e.newValue);if(validState(v)){s=v;selection=null;render();}}catch{}});
+  window.addEventListener("storage",e=>{if(e.key!==storageKey||!e.newValue)return;try{const r=SignalRunState.restore(JSON.parse(e.newValue));if(r){s=r.state;selection=null;render();}}catch{}});
   render();
+  if(droppedActive)toast("An unfinished flight from an older version was closed. Your progress is kept.");
 })();

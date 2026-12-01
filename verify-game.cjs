@@ -5,7 +5,7 @@ const path=require("node:path");
 const vm=require("node:vm");
 const dir=path.join(__dirname,"dist");
 const context=vm.createContext({});
-for(const file of ["concepts.js","application.js","engine.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
+for(const file of ["slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),context);
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
@@ -60,4 +60,18 @@ for(let i=0;i<39;i++){engine.respond(e,exam.questions[i].answer,day);engine.next
 engine.respond(e,exam.questions[39].answer,day);
 const score=engine.next(e,day);assert.equal(score.summary.score,40);assert.equal(e.xp,400);assert.equal(e.log.length,40);
 assert.ok(Number.isNaN(engine.numeric("")));assert.equal(engine.numeric("−0,25"),-.25);
+const slideMap=vm.runInContext("slideMap",context);
+for(const q of sample){
+  const link=q.source.split("#")[1];
+  if(slideMap[q.id])assert.ok(q.source.endsWith(slideMap[q.id]),q.id);
+  if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
+}
+const stateApi=vm.runInContext("SignalRunState",context);
+const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
+const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
+  active:{mode:"daily",topic:"",day,questions:[legacyQuestion],results:[],index:0,seed:1,started:1}};
+const restored=stateApi.restore(JSON.parse(JSON.stringify(legacy)));
+assert.equal(restored.state.xp,50);assert.equal(restored.state.log.length,1);assert.ok(restored.state.cards[sample[0].id]);
+assert.equal(restored.state.active,null);assert.equal(restored.droppedActive,true);
+assert.equal(stateApi.restore({version:2}),null);
 console.log("Passed: 111 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
