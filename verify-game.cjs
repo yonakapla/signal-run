@@ -67,6 +67,18 @@ for(const q of sample){
   if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
 assert.equal(engine.todayXp(s,tomorrow),75);assert.equal(engine.todayXp(s,engine.offset(day,40)),0);assert.equal(engine.dailyGoal,50);
+// Challenges replay the same run for anyone, whatever their own history.
+{
+  const a=engine.fresh(),b=engine.fresh();b.cards[sample[3].id]={day,due:day,level:2};b.log.push({id:sample[3].id,topic:sample[3].topic,type:sample[3].type,mode:"daily",day,correct:true,spaced:false,xp:10});
+  const ra=engine.startChallenge(a,987654321,day),rb=engine.startChallenge(b,987654321,engine.offset(day,3));
+  assert.equal(ra.mode,"challenge");assert.equal(ra.questions.length,5);
+  assert.deepEqual(rb.questions.map(q=>[q.id,q.prompt,q.options]),ra.questions.map(q=>[q.id,q.prompt,q.options]));
+  assert.equal(engine.labels.challenge,"Friend challenge");
+  const code=engine.challengeCode({seed:987654321,summary:{score:4,total:5}},"Dana Lee");
+  assert.deepEqual(JSON.parse(JSON.stringify(engine.parseChallenge(code))),{seed:987654321,score:4,total:5,from:"Dana Lee"});
+  assert.deepEqual(JSON.parse(JSON.stringify(engine.parseChallenge(engine.challengeCode({seed:5,summary:{score:5,total:5}},"")))),{seed:5,score:5,total:5,from:""});
+  for(const bad of ["","abc","1-6-5-x","1-2-5-"+"x".repeat(30),"99999999999-1-5-x","1-1-0-x","1-2-5-<b>"])assert.equal(engine.parseChallenge(bad),null,bad);
+}
 // Exam countdown: reviews never land after the exam, and the last days fill review runs with weak skills.
 assert.equal(engine.fresh().examDay,"2026-12-15");
 assert.equal(engine.daysToExam(engine.fresh(),day),14);
