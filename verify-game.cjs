@@ -9,8 +9,8 @@ for(const file of ["slide-map.js","concepts.js","application.js","engine.js","st
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
-assert.equal(sample.length,119);
-assert.equal(new Set(sample.map(q=>q.id)).size,119);
+assert.equal(sample.length,129);
+assert.equal(new Set(sample.map(q=>q.id)).size,129);
 for(let seed=0;seed<1000;seed++){
   const bank=engine.bank(seed);
   for(const q of bank){
@@ -79,6 +79,17 @@ const gapQuestions={
   "c-world-model":"https://dlvu.github.io/slides/dlvu.lecture11.pdf#page=14",
   "c-world-model-parts":"https://dlvu.github.io/slides/dlvu.lecture11.pdf#page=15"};
 for(const [id,link] of Object.entries(gapQuestions))assert.equal(byId.get(id)?.source,link,id);
+const derivationFollowUps={
+  "c-jensen-step-reason":"vae/#slide-027","c-jensen-sampling":"vae/#slide-027",
+  "c-kl-route-start":"vae/#slide-034","c-kl-route-gap":"vae/#slide-034",
+  "c-diff-joint-factor":"diffusion/#slide-066","c-diff-fixed-q":"diffusion/#slide-066",
+  "c-kl-constant":"diffusion/#slide-047","c-kl-self-term":"diffusion/#slide-047",
+  "c-conv-back-range":"cnns/#slide-061","c-conv-back-tap":"cnns/#slide-061"};
+for(const [id,link] of Object.entries(derivationFollowUps)){
+  const q=byId.get(id);
+  assert.equal(q?.source,"https://dlvu.github.io/"+link,id);
+  assert.equal(q.type,"Application",id);
+}
 const stateApi=vm.runInContext("SignalRunState",context);
 const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
 const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
@@ -103,4 +114,4 @@ assert.ok(!page.includes("apple-mobile-web-app-capable"));
 assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
 // iOS decimal and numeric keypads have no minus key, and some answers are negative.
 assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"app.js"),"utf8")),"numeric answer field hides the minus key on phones");
-console.log("Passed: 119 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
+console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
