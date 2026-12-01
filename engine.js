@@ -65,6 +65,16 @@ const SR = (() => {
     if(version&&(total!==5||times.length!==5||score!==version[1].split("1").length-1))return null;
     return sane?{seed,score,total,from,times,...(version?{deckVersion:2,bits:version[1]}:{})}:null;
   }
+  const lectureTitles={introduction:"Introduction",tools:"Training tools",backpropagation:"Backpropagation",cnns:"Convolutions",
+    sequences:"Sequences",sa:"Attention",vae:"Latent variables",graphs:"Graph networks",diffusion:"Diffusion",
+    "lecture05.sequences.annotated.pdf":"Sequences","lecture07.UnsupervisedRepresentation.unannotated.pdf":"Unsupervised representations",
+    "dlvu.lecture07.pdf":"Generative models","lecture10.reinforcementlearning.pdf":"Reinforcement learning","dlvu.lecture11.pdf":"Deep reinforcement learning"};
+  function lectureLabel(source){
+    const [address,anchor=""]=String(source).split("#");
+    const page=address.split("/").filter(Boolean).pop();
+    const place=/^(slide-|page=)(\d+)$/.exec(anchor);
+    return (lectureTitles[page]||"Lecture")+(place?" · "+(place[1]==="slide-"?"slide ":"page ")+Number(place[2]):"");
+  }
   const dailyGoal=50;
   function todayXp(s,day=dateKey()){return s.log.reduce((n,e)=>e.day===day?n+e.xp:n,0);}
   function cramming(s,day){const left=daysToExam(s,day);return left>=0&&left<=3;}
@@ -191,5 +201,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
 })();
