@@ -1,0 +1,14 @@
+/*
+!/.gitignore
+!/dist/
+!/tools/
+!/tests/
+!/course-src/
+!/build_portable.py
+!/verify-game.cjs
+course-src/*/private/
+*.pdf
+*.zip
+*.tex
+.DS_Store
+__pycache__/
