@@ -45,6 +45,8 @@ const SR = (() => {
     const left=daysToExam(s,day);
     return left>1?Math.min(interval,Math.max(1,Math.floor(left/2))):interval;
   }
+  const dailyGoal=50;
+  function todayXp(s,day=dateKey()){return s.log.reduce((n,e)=>e.day===day?n+e.xp:n,0);}
   function cramming(s,day){const left=daysToExam(s,day);return left>=0&&left<=3;}
   function reviewIds(s,day){return Object.keys(s.cards).filter(id=>s.cards[id].due<=day);}
   function mastered(s,id){return (s.cards[id]?.level||0)>=2;}
@@ -143,5 +145,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,daysToExam,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
 })();

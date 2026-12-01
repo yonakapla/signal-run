@@ -66,6 +66,7 @@ for(const q of sample){
   if(slideMap[q.id])assert.ok(q.source.endsWith(slideMap[q.id]),q.id);
   if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
+assert.equal(engine.todayXp(s,tomorrow),75);assert.equal(engine.todayXp(s,engine.offset(day,40)),0);assert.equal(engine.dailyGoal,50);
 // Exam countdown: reviews never land after the exam, and the last days fill review runs with weak skills.
 assert.equal(engine.fresh().examDay,"2026-12-15");
 assert.equal(engine.daysToExam(engine.fresh(),day),14);
