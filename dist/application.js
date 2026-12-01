@@ -19,10 +19,15 @@ globalThis.makeApplications = function makeApplications(seed = 0) {
   const base = 'https://dlvu.github.io/';
   const pages = {core:'tools/', grad:'backpropagation/', conv:'cnns/', seq:'sa/', latent:'vae/',
     graph:'graphs/', rl:'slides/dlvu.lecture11.pdf', diff:'diffusion/'};
+  // A slide map entry is an anchor on the question's own lecture, or a full URL when another lecture covers it better.
+  function linkFor(id, page, fallbackAnchor) {
+    const link = (globalThis.slideMap || {})[id] || fallbackAnchor;
+    return link.startsWith('https://') ? link : page + link;
+  }
   function card(id, topic, skill, prompt, answer, explanation, distractors = null, anchor = '') {
     answer = String(answer);
     bank.push({id:'app-' + id, topic, type:'Application', skill, prompt, answer,
-      options:distractors ? shuffle([answer, ...distractors]) : null, explanation, source:base + pages[topic] + ((globalThis.slideMap || {})['app-' + id] || anchor)});
+      options:distractors ? shuffle([answer, ...distractors]) : null, explanation, source:linkFor('app-' + id, base + pages[topic], anchor)});
   }
 
   function scoreAlternatives(...values) {

@@ -66,6 +66,9 @@ for(const q of sample){
   if(slideMap[q.id])assert.ok(q.source.endsWith(slideMap[q.id]),q.id);
   if(link)assert.match("#"+link,q.source.split("#")[0].endsWith(".pdf")?/^#page=\d+$/:/^#slide-\d{3}$/,q.id);
 }
+const byId=new Map(sample.map(q=>[q.id,q]));
+assert.equal(byId.get("c-reparam").source,"https://dlvu.github.io/pdfs/lecture07.UnsupervisedRepresentation.unannotated.pdf#page=19");
+assert.equal(byId.get("c-lazy-opt").source,"https://dlvu.github.io/backpropagation/#slide-087");
 const stateApi=vm.runInContext("SignalRunState",context);
 const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
 const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
