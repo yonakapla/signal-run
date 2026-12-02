@@ -242,4 +242,14 @@ assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"a
   const app=fs.readFileSync(path.join(dir,"app.js"),"utf8");
   assert.ok(app.includes("Model shelf")&&app.includes("New layer")&&app.includes("layerProgress("));
 }
+{
+  const daily=d=>({mode:"daily",day:d});
+  const awardAfter=runs=>engine.layerAward({...engine.fresh(),runs});
+  assert.equal(awardAfter([daily(day),{mode:"sector",day:tomorrow}]),null);
+  let award=awardAfter([daily(day)]);
+  assert.equal(award.layer.name,"Linear map");assert.equal(award.current.name,"Linear model");assert.equal(award.current.filled,1);
+  assert.equal(awardAfter([daily(day),daily(day)]).layer,null);
+  award=awardAfter(Array.from({length:14},(_,i)=>daily(engine.offset(day,i))));
+  assert.equal(award.layer,null);assert.equal(award.current,null);
+}
 console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
