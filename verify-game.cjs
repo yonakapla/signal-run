@@ -238,4 +238,8 @@ assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"a
   p=at(Array.from({length:20},(_,i)=>daily(engine.offset(day,i))));
   assert.equal(p.earned,13);assert.equal(p.current,null);assert.equal(p.built.length,4);assert.equal(p.latest.name,"Positional encoding");
 }
+{
+  const app=fs.readFileSync(path.join(dir,"app.js"),"utf8");
+  assert.ok(app.includes("Model shelf")&&app.includes("New layer")&&app.includes("layerProgress("));
+}
 console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
