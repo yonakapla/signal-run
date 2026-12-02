@@ -301,4 +301,11 @@ for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(engine,
     for(const option of q.options.filter(o=>o!==q.answer))assert.ok(notes[q.id]?.[option],q.id+" lacks a note for "+option);
   }
 }
+// Every file the page loads carries the build revision, so a deploy never mixes cached old files with new ones.
+{
+  const page=fs.readFileSync(path.join(dir,"index.html"),"utf8"),revision=/buildRevision="([^"]+)"/.exec(fs.readFileSync(path.join(dir,"app.js"),"utf8"))[1];
+  const loaded=[...page.matchAll(/(?:<script src|rel="stylesheet" href)="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(loaded.length,10);
+  for(const file of loaded)assert.match(file,new RegExp("^[a-z-]+\\.(js|css)\\?v="+revision.replaceAll(".","\\.")+"$"),file);
+}
 console.log("Passed: 157 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");

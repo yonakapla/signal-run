@@ -16,11 +16,12 @@ def build(destination):
     css = ":root{--orbital-landscape:url('data:image/png;base64," + picture + "')}\n" + css
     # A file:// page cannot install to the home screen, so the single-file build drops those links.
     index = re.sub(r'<link rel="(manifest|apple-touch-icon)"[^>]*>', "", index)
-    index = index.replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
+    index = re.sub(r'<link rel="stylesheet" href="style\.css(\?v=[^"]*)?">', lambda _: "<style>" + css + "</style>", index)
     playbook = (dist / "Semester-Game-Playbook.md").read_text()
     script = "<script>globalThis.embeddedPlaybook=" + json.dumps(playbook).replace("<", "\\u003c") + "</script>"
-    index = index.replace('<script src="concepts.js">', script + '<script src="concepts.js">')
-    index = re.sub(r'<script src="([^"]+)"></script>', lambda m: "<script>\n" + (dist / m[1]).read_text() + "\n</script>", index)
+    index = re.sub(r'<script src="concepts\.js', lambda m: script + m[0], index, count=1)
+    # The ?v= stamp only busts browser caches; the bundled copy reads the file itself.
+    index = re.sub(r'<script src="([^"?]+)(\?v=[^"]*)?"></script>', lambda m: "<script>\n" + (dist / m[1]).read_text() + "\n</script>", index)
     (destination / "Signal-Run.html").write_text(index)
     (destination / "Semester-Game-Playbook.md").write_text(playbook)
 
