@@ -176,12 +176,38 @@ for(const [id,link] of Object.entries(derivationFollowUps)){
 }
 const stateApi=vm.runInContext("SignalRunState",context);
 function stateApiProbe(){const old={...engine.fresh()};delete old.examDay;const r=vm.runInContext("SignalRunState",context).restore(old);return r.state.examDay==="2026-12-15";}
-const legacyQuestion={...sample[0],source:sample[0].source.split("#")[0]+"#stale"};
-const legacy={...engine.fresh(),xp:50,log:[{id:sample[0].id,topic:sample[0].topic,type:sample[0].type,mode:"daily",day,correct:true,spaced:false,xp:10}],cards:{[sample[0].id]:{day,due:tomorrow,level:1}},
-  active:{mode:"daily",topic:"",day,questions:[legacyQuestion],results:[],index:0,seed:1,started:1}};
-const restored=stateApi.restore(JSON.parse(JSON.stringify(legacy)));
-assert.equal(restored.state.xp,50);assert.equal(restored.state.log.length,1);assert.ok(restored.state.cards[sample[0].id]);
-assert.equal(restored.state.active,null);assert.equal(restored.droppedActive,true);
+{
+  const legacy=engine.fresh(),run=engine.start(legacy,"practice",null,day,42);
+  const currentSource=run.questions[0].source;
+  run.questions[0].source=currentSource.split("#")[0]+"#stale";
+  engine.respond(legacy,run.questions[0].answer,day,1250);
+  run.elapsedMs=1250;
+  const restored=stateApi.restore(JSON.parse(JSON.stringify(legacy)));
+  assert.equal(restored.droppedActive,false);
+  assert.equal(restored.state.active.questions[0].source,currentSource);
+  assert.deepEqual(restored.state.active.questions[0].options,JSON.parse(JSON.stringify(run.questions[0].options)));
+  assert.equal(restored.state.active.elapsedMs,1250);
+  assert.equal(restored.state.active.results[0].value,run.results[0].value);
+  assert.equal(restored.state.xp,legacy.xp);
+  assert.equal(restored.state.log.length,1);
+
+  // A retired skill stays in history, but cannot appear in the review count or next review date.
+  const retired="retired-test-question";
+  const originalId=run.questions[0].id;
+  run.questions[0].id=retired;
+  legacy.log[0].id=retired;
+  legacy.cards[retired]=legacy.cards[originalId];
+  delete legacy.cards[originalId];
+  const recovered=stateApi.restore(JSON.parse(JSON.stringify(legacy)));
+  assert.equal(recovered.state.active,null);
+  assert.equal(recovered.droppedActive,true);
+  assert.equal(recovered.state.xp,legacy.xp);
+  assert.equal(recovered.state.log[0].id,retired);
+  assert.equal(recovered.state.cards[retired].due,tomorrow);
+  assert.equal(engine.reviewIds(recovered.state,tomorrow).length,0);
+  assert.equal(engine.nextReviewDay(recovered.state,day),undefined);
+  assert.equal(engine.start(recovered.state,"review",null,tomorrow),null);
+}
 assert.equal(stateApi.restore({version:2}),null);
 for(const file of ["index.html","app.js","Semester-Game-Playbook.md"]){
   const text=fs.readFileSync(path.join(dir,file),"utf8").replace(/dlvu\.github\.io/g,"").replace("signal-run-dlvu-v1","");
