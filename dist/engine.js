@@ -66,6 +66,26 @@ const SR = (() => {
     if(version&&(total!==5||times.length!==5||score!==version[1].split("1").length-1))return null;
     return sane?{seed,score,total,from,times,...(version?{deckVersion:2,bits:version[1]}:{})}:null;
   }
+  const layer=(name,lecture)=>({name,lecture});
+  const models=[
+    {name:"Linear model",layers:[layer("Linear map","introduction"),layer("Squared-error loss","introduction")]},
+    {name:"MLP",layers:[layer("Linear map","introduction"),layer("ReLU","introduction"),layer("Softmax output","introduction")]},
+    {name:"CNN",layers:[layer("Convolution","cnns"),layer("Max pooling","cnns"),layer("Flatten","cnns")]},
+    {name:"Transformer block",layers:[layer("Multi-head attention","sa"),layer("Residual add","sa"),layer("Layer norm","sa"),layer("Feed-forward","sa"),layer("Positional encoding","sa")]}
+  ];
+  const ladder=models.flatMap(m=>m.layers);
+  // Derived from finished daily runs rather than stored, so every existing save already has its layers.
+  function layerProgress(s){
+    const earned=Math.min(ladder.length,new Set(s.runs.filter(r=>r.mode==="daily").map(r=>r.day)).size);
+    const built=[];let before=0,current=null;
+    for(const model of models){
+      const filled=Math.max(0,Math.min(model.layers.length,earned-before));
+      if(filled===model.layers.length)built.push(model.name);
+      else if(!current)current={...model,filled};
+      before+=model.layers.length;
+    }
+    return {earned,total:ladder.length,built,current,latest:earned?ladder[earned-1]:null};
+  }
   const lectureTitles={introduction:"Introduction",tools:"Training tools",backpropagation:"Backpropagation",cnns:"Convolutions",
     sequences:"Sequences",sa:"Attention",vae:"Latent variables",graphs:"Graph networks",diffusion:"Diffusion",
     "lecture05.sequences.annotated.pdf":"Sequences","lecture07.UnsupervisedRepresentation.unannotated.pdf":"Unsupervised representations",
@@ -208,5 +228,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,nextReviewDay,setExamDay,mastered,start,numeric,check,respond,next,streak};
+  return {models,layerProgress,lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,nextReviewDay,setExamDay,mastered,start,numeric,check,respond,next,streak};
 })();

@@ -225,4 +225,17 @@ assert.ok(!page.includes("apple-mobile-web-app-capable"));
 assert.ok(page.includes('rel="manifest" href="manifest.webmanifest"')&&page.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
 // iOS decimal and numeric keypads have no minus key, and some answers are negative.
 assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"app.js"),"utf8")),"numeric answer field hides the minus key on phones");
+{
+  const daily=d=>({mode:"daily",day:d});
+  const at=runs=>engine.layerProgress({...engine.fresh(),runs});
+  assert.equal(engine.models.flatMap(m=>m.layers).length,13);
+  let p=at([]);
+  assert.equal(p.earned,0);assert.equal(p.latest,null);assert.equal(p.current.name,"Linear model");assert.equal(p.current.filled,0);
+  p=at([daily(day),daily(day),{mode:"sector",day:tomorrow},{mode:"challenge",day:tomorrow}]);
+  assert.equal(p.earned,1);assert.equal(p.latest.name,"Linear map");
+  p=at([daily(day),daily(tomorrow),daily(engine.offset(day,2))]);
+  assert.equal(p.built.join(),"Linear model");assert.equal(p.current.name,"MLP");assert.equal(p.current.filled,1);
+  p=at(Array.from({length:20},(_,i)=>daily(engine.offset(day,i))));
+  assert.equal(p.earned,13);assert.equal(p.current,null);assert.equal(p.built.length,4);assert.equal(p.latest.name,"Positional encoding");
+}
 console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
