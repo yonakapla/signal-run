@@ -507,7 +507,7 @@ globalThis.optionNotes = {
  },
  "c-basics-held-out": {
   "To give the model more examples to learn from": "Validation examples are deliberately not trained on; using them for training would remove their value as a check.",
-  "To make each training step faster": "Splitting the data does not speed up a step. The point is an honest measurement.",
+  "To make each training step faster": "Splitting the data does not speed up a step. The validation set is there to measure honestly.",
   "To store the best weights found so far": "Checkpoints store weights. The validation set is data used to judge which checkpoint is best."
  },
  "c-basics-gradient-step": {
@@ -556,13 +556,13 @@ globalThis.optionNotes = {
   "Sorts its values from largest to smallest": "Pooling keeps one value per region in place; it does not reorder the map."
  },
  "c-basics-context": {
-  "Each word always means the same thing on its own": "Words like 'bank' change meaning with context, which is why context must be used.",
-  "Earlier words make training slower": "Using context costs computation but it is needed for meaning, not avoided.",
-  "All texts have the same fixed length": "Texts vary in length, which is one reason sequence models are needed at all."
+  "Each word always means the same thing on its own": "Words like 'bank' change meaning with the words around them.",
+  "Earlier words make training slower": "Using context does cost computation, but the model needs it to get the meaning right.",
+  "All texts have the same fixed length": "Texts vary in length, and sequence models are built to handle that."
  },
  "c-basics-attention-gather": {
-  "Look only at the token directly before it": "That is a very narrow window. Self-attention can look at all positions at once.",
-  "Ignore all the other tokens": "Mixing in other tokens is the whole purpose of attention.",
+  "Look only at the token directly before it": "That would see only one step back. Self-attention can look at all positions at once.",
+  "Ignore all the other tokens": "Attention exists to mix information from the other tokens into each one.",
   "Change the order of the tokens": "Attention mixes information; it does not reorder the sequence."
  },
  "c-basics-word-order": {
@@ -607,7 +607,7 @@ globalThis.optionNotes = {
  },
  "c-basics-explore": {
   "Random actions always earn more reward": "Random actions usually earn less reward. The agent takes them to learn what they lead to.",
-  "To end the episode sooner": "Exploration is about learning, not about episode length.",
+  "To end the episode sooner": "Exploration is for learning which actions pay off; episode length plays no part.",
   "Because it has stopped learning": "Exploring is part of learning; a frozen agent would not need it."
  },
  "c-basics-reward-feedback": {
