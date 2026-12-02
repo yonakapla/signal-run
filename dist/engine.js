@@ -10,7 +10,7 @@ const SR = (() => {
     rl: ["Policy Outpost", "Reinforcement learning", "rocket", "#ffae91"],
     diff: ["Noise Nebula", "Diffusion & Gaussian noise", "planet", "#9adbdc"]
   };
-  const labels = {challenge:"Friend challenge",daily:"Daily expedition", practice:"Mixed expedition", sector:"Sector run", exam:"Exam simulation", review:"Review flight"};
+  const labels = {challenge:"Friend challenge",daily:"Daily expedition",basics:"Basics run", practice:"Mixed expedition", sector:"Sector run", exam:"Exam simulation", review:"Review flight"};
   function dateKey(d = new Date()) {
     return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
   }
@@ -32,7 +32,8 @@ const SR = (() => {
     for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)].map(q=>({...q,difficulty:(globalThis.difficulty||{})[q.id]||2}));
+  const currentDeckVersion=3;
+  const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)].map(q=>({...q,difficulty:(globalThis.difficulty||{})[q.id]??2}));
   const questionIds=new Set(bank(0).map(q=>q.id));
   const defaultExamDay="2026-12-15";
   function fresh(){return {version:1,xp:0,log:[],cards:{},runs:[],active:null,sound:false,examDay:defaultExamDay};}
@@ -48,13 +49,13 @@ const SR = (() => {
   }
   // Link format: seed-score-total-t<times>-name, with answer times in tenths of a second and "_" for untimed.
   function challengeCode(run,name){
-    if(run.deckVersion!==2)return [run.seed,run.summary.score,run.summary.total,encodeURIComponent(name||"")].join("-");
+    if(run.deckVersion!==2&&run.deckVersion!==3)return [run.seed,run.summary.score,run.summary.total,encodeURIComponent(name||"")].join("-");
     const bits=run.results.map(e=>Number(e.correct)).join("");
     const times=(run.results||[]).map(e=>Number.isFinite(e.ms)?Math.round(e.ms/100):"_").join(".");
-    return ["v2",bits,run.seed,run.summary.score,run.summary.total,"t"+times,encodeURIComponent(name||"")].join("-");
+    return ["v"+run.deckVersion,bits,run.seed,run.summary.score,run.summary.total,"t"+times,encodeURIComponent(name||"")].join("-");
   }
   function parseChallenge(code){
-    const version=/^v2-([01]{5})-/.exec(String(code));
+    const version=/^v([23])-([01]{5})-/.exec(String(code));
     if(version)code=code.slice(version[0].length);
     const m=/^(\d{1,10})-(\d{1,2})-(\d{1,2})-(?:t([\d._]*)-)?(.*)$/.exec(String(code));
     if(!m)return null;
@@ -63,8 +64,8 @@ const SR = (() => {
     const [seed,score,total]=[m[1],m[2],m[3]].map(Number);
     const times=m[4]?m[4].split(".").map(t=>t==="_"?null:Number(t)*100):[];
     const sane=seed<=4294967295&&total>=1&&total<=40&&score<=total&&times.length<=total&&times.every(t=>t===null||t<=6000000)&&/^[\p{L}\p{N} .'_-]{0,20}$/u.test(from);
-    if(version&&(total!==5||times.length!==5||score!==version[1].split("1").length-1))return null;
-    return sane?{seed,score,total,from,times,...(version?{deckVersion:2,bits:version[1]}:{})}:null;
+    if(version&&(total!==5||times.length!==5||score!==version[2].split("1").length-1))return null;
+    return sane?{seed,score,total,from,times,...(version?{deckVersion:Number(version[1]),bits:version[2]}:{})}:null;
   }
   const layer=(name,lecture)=>({name,lecture});
   const models=[
@@ -118,14 +119,16 @@ const SR = (() => {
     if(s.active)return s.active;
     return deal(s,mode,topic,day,hash(mode==="daily" ? day+"-relay" : [day,nonce,mode,topic,s.log.length].join("/")),nonce);
   }
-  function startChallenge(s,seed,day=dateKey(),deckVersion=2){
+  function startChallenge(s,seed,day=dateKey(),deckVersion=currentDeckVersion){
     if(s.active)return s.active;
     return deal(s,"challenge",null,day,seed,Date.now(),deckVersion);
   }
-  function deal(s,mode,topic,day,seed,nonce,deckVersion=2){
+  function deal(s,mode,topic,day,seed,nonce,deckVersion=currentDeckVersion){
     const random=rng(seed);
-    const all=shuffle(bank(seed),random);
-    const pool=mode==="sector"?all.filter(q=>q.topic===topic):all;
+    // Older decks never had basics; leaving them out before the shuffle keeps their seeds dealing the same questions.
+    const source=deckVersion>=3?bank(seed):bank(seed).filter(q=>q.difficulty!==0);
+    const all=shuffle(source,random);
+    const pool=mode==="sector"?all.filter(q=>q.topic===topic):mode==="exam"?all.filter(q=>q.difficulty!==0):all;
     function rank(q){
       const m=s.cards[q.id];
       if(!m)return 1;
@@ -147,10 +150,11 @@ const SR = (() => {
         if(!used.has(q.id)){deck.push(q);used.add(q.id);n--;}
       }
     }
+    const isBasics=q=>q.difficulty===0;
     function climb(src){
       const boss=src.find(q=>q.type==="Application"&&q.difficulty===3)||src.find(q=>q.type==="Application");
       const rest=src.filter(q=>q!==boss&&q.type!=="Application");
-      for(const level of [1,2,2,3]){
+      for(const level of deckVersion>=3?[0,1,2,3]:[1,2,2,3]){
         const before=deck.length;
         pick(rest.filter(q=>q.difficulty===level),1,true);
         if(deck.length===before)pick(rest,1,true);
@@ -159,20 +163,23 @@ const SR = (() => {
     }
     if(mode==="exam"){
       for(const [type,n] of [["Recall",13],["Combination",14],["Application",13]])pick(pool.filter(q=>q.type===type),n,true);
+    }else if(mode==="basics"){
+      pick(priority.filter(isBasics),5,true);
     }else if(mode==="review"){
       const weakestFirst=(a,b)=>s.cards[a.id].level-s.cards[b.id].level;
       pick(priority.filter(q=>s.cards[q.id]?.due<=day).sort(weakestFirst),5,true);
       if(cramming(s,day))pick(priority.filter(q=>s.cards[q.id]).sort(weakestFirst),5-deck.length,true);
     }else{
       // Daily and challenge decks ignore personal history so everyone who shares a seed gets the same run.
-      if((mode==="daily"||mode==="challenge")&&deckVersion===2)climb(pool);
+      if((mode==="daily"||mode==="challenge")&&deckVersion>=2)climb(pool);
       else{
         const ordered=mode==="challenge"?pool:priority;
         const boss=ordered.find(q=>q.type==="Application")||ordered.find(q=>q.type==="Combination");
         const rest=ordered.filter(q=>q!==boss);
-        pick(rest.filter(q=>q.type==="Recall"),1);
+        pick(rest.filter(isBasics),1);
+        pick(rest.filter(q=>q.type==="Recall"&&!isBasics(q)),1);
         pick(rest.filter(q=>q.type==="Combination"),1);
-        pick(rest,2,true);
+        pick(rest,4-deck.length,true);
         if(boss)deck.push(boss);
       }
     }

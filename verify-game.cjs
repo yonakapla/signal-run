@@ -72,16 +72,16 @@ assert.equal(engine.lectureLabel("https://dlvu.github.io/slides/dlvu.lecture11.p
 assert.equal(engine.lectureLabel("https://dlvu.github.io/graphs/#slide-012"),"Graph networks · slide 12");
 assert.equal(engine.lectureLabel("https://dlvu.github.io/vae/"),"Latent variables");
 for(const q of sample)assert.ok(!engine.lectureLabel(q.source).startsWith("Lecture"),q.id+" has no lecture title: "+q.source);
-// Daily and challenge runs climb: warm-up, two step-ups, one deep question, then a calculation boss.
+// Daily and challenge runs climb: basics, warm-up, step up, one deep question, then a calculation boss.
 for(let n=0;n<60;n++){
   const d=engine.offset(day,n),run=engine.start(engine.fresh(),"daily",null,d);
   const levels=run.questions.map(q=>q.difficulty);
-  assert.equal(levels.slice(0,4).join(),"1,2,2,3",d+" "+levels);
+  assert.equal(levels.slice(1,4).join(),"1,2,3",d+" "+levels);
   assert.ok(levels[4]>=2&&run.questions[4].type==="Application",d);
   assert.equal(new Set(run.questions.map(q=>q.id)).size,5);
 }
-assert.equal(engine.startChallenge(engine.fresh(),77,day).questions.map(q=>q.difficulty).slice(0,4).join(),"1,2,2,3");
-assert.ok(sample.every(q=>[1,2,3].includes(q.difficulty)));
+assert.equal(engine.startChallenge(engine.fresh(),77,day,2).questions.map(q=>q.difficulty).slice(0,4).join(),"1,2,2,3");
+assert.ok(sample.every(q=>[0,1,2,3].includes(q.difficulty)));
 // Answer time: fast recall earns a bonus, right-but-slow answers do not level up, and every answer keeps its time.
 {
   const recall=sample.find(q=>q.type==="Recall"),t=engine.fresh();
@@ -251,5 +251,40 @@ assert.ok(!/inputmode="(decimal|numeric)"/.test(fs.readFileSync(path.join(dir,"a
   assert.equal(awardAfter([daily(day),daily(day)]).layer,null);
   award=awardAfter(Array.from({length:14},(_,i)=>daily(engine.offset(day,i))));
   assert.equal(award.layer,null);assert.equal(award.current,null);
+}
+// Challenge links already sent must keep dealing the same five questions after the bank grows.
+const goldenDecks={
+  77:"c-time-input,c-detach-branch,c-uniform-attention,c-ranking-vs-loss,c-conv-back-tap",
+  4242:"c-terminal-bootstrap,c-relative-offset,c-subject-split,c-posterior-collapse,app-conv-back-value",
+  987654321:"c-qvalue,c-eps-ties,c-sparse-credit,c-shared-noise,app-vector-rule"
+};
+const deckIds=(sr,seed,version)=>sr.startChallenge(sr.fresh(),Number(seed),day,version).questions.map(q=>q.id).join(",");
+for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(engine,seed,2),ids);
+{
+  const patched=vm.createContext({});
+  for(const file of ["difficulty.js","option-notes.js","slide-map.js","concepts.js","application.js","engine.js","state.js"])vm.runInContext(fs.readFileSync(path.join(dir,file),"utf8"),patched);
+  const sr=vm.runInContext("SR",patched),restoreState=vm.runInContext("SignalRunState",patched),levels=vm.runInContext("difficulty",patched);
+  // Basics arrive as new questions, so the fixture adds copies under new ids rather than relabelling existing ones.
+  const concepts=vm.runInContext("concepts",patched);
+  const recallIn=(topic,n)=>concepts.filter(q=>q.topic===topic&&q.type==="Recall").slice(0,n);
+  [...recallIn("core",4),...recallIn("conv",1),...recallIn("seq",1)].forEach((q,i)=>{
+    const id="c-basics-fixture-"+i;
+    concepts.push({...q,id});levels[id]=0;
+  });
+  assert.equal(sr.bank(0).filter(q=>q.difficulty===0).length,6);
+  for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(sr,seed,2),ids);
+  const climbed=sr.startChallenge(sr.fresh(),77,day).questions;
+  assert.equal(climbed.slice(0,4).map(q=>q.difficulty).join(),"0,1,2,3");assert.equal(climbed[4].type,"Application");
+  const allRight=Array.from({length:5},()=>({correct:true,ms:1000}));
+  assert.equal(sr.parseChallenge(sr.challengeCode({deckVersion:3,seed:5,summary:{score:5,total:5},results:allRight},"")).deckVersion,3);
+  assert.equal(sr.start(sr.fresh(),"sector","conv",day,1).questions[0].difficulty,0);
+  const mixed=sr.start(sr.fresh(),"practice",null,day,2).questions;
+  assert.equal(mixed[0].difficulty,0);assert.equal(mixed.length,5);
+  const basicsRun=sr.start(sr.fresh(),"basics",null,day,3).questions;
+  assert.equal(basicsRun.length,5);assert.ok(basicsRun.every(q=>q.difficulty===0));
+  assert.equal(sr.labels.basics,"Basics run");
+  for(let seed=0;seed<50;seed++)assert.ok(sr.start(sr.fresh(),"exam",null,day,seed).questions.every(q=>q.difficulty!==0));
+  const saved={...sr.fresh(),runs:[{mode:"basics",day,score:5,total:5}]};
+  assert.ok(restoreState.restore(JSON.parse(JSON.stringify(saved))));
 }
 console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
