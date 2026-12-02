@@ -489,5 +489,145 @@ globalThis.optionNotes = {
   "The state encoder q(z | s)": "The encoder q(z | s) maps a real observation to a latent. It needs an actual state, so it cannot predict the next latent after an action.",
   "The reward model p(r | z)": "The reward model p(r | z) scores a latent state, and does not predict the next one. It is used to evaluate imagined trajectories, not to generate them.",
   "The state decoder p(ŝ | z)": "The decoder p(ŝ | z) reconstructs an observation from a latent. It does not advance the latent in time, so it cannot imagine the next state."
+ },
+ "c-basics-loss-purpose": {
+  "It stores the training data inside the model": "The data stays outside the model. The loss only compares the model's outputs with the targets.",
+  "It chooses the network architecture automatically": "The architecture is chosen by us before training. The loss only judges the predictions of the model we built.",
+  "It measures how fast the computer runs the model": "Speed is a property of the hardware and code. The loss measures prediction error, not run time."
+ },
+ "c-basics-why-nonlinear": {
+  "It makes each training step run faster": "Activations add a little computation; they are there for expressiveness, not speed.",
+  "It keeps all the weights positive": "Activations act on the layer outputs, not on the weights. Weights can still take any sign.",
+  "It removes the need for a loss function": "Every trained network still needs a loss to tell it what to improve, with or without activations."
+ },
+ "c-basics-overfitting": {
+  "Underfitting": "Underfitting means the model is poor even on its training data. Here the training score is excellent.",
+  "Vanishing gradients": "Vanishing gradients slow training down; they do not explain a gap between training and new data.",
+  "Data augmentation": "Data augmentation is a remedy that adds varied training examples, not the name of the problem."
+ },
+ "c-basics-held-out": {
+  "To give the model more examples to learn from": "Validation examples are deliberately not trained on; using them for training would remove their value as a check.",
+  "To make each training step faster": "Splitting the data does not speed up a step. The point is an honest measurement.",
+  "To store the best weights found so far": "Checkpoints store weights. The validation set is data used to judge which checkpoint is best."
+ },
+ "c-basics-gradient-step": {
+  "Moves the parameters in the direction that raises the loss": "That would be gradient ascent. Descent steps against the gradient to make the loss smaller.",
+  "Adds a new layer to the network": "Gradient descent changes parameter values; the architecture stays the same.",
+  "Resets the parameters to new random values": "Random restarts are a different idea. A gradient step makes a small, informed change from where we are."
+ },
+ "c-basics-hyperparameter": {
+  "A weight in the first layer": "Weights are learned by gradient descent; they are the model's parameters.",
+  "A bias in the output layer": "Biases are learned along with the weights during training.",
+  "A value inside a convolution filter": "Filter values are weights, so training learns them."
+ },
+ "c-basics-supervised": {
+  "A person watches the model while it trains": "Supervision refers to labelled targets in the data, not to someone monitoring training.",
+  "The model finds structure in data without any targets": "Finding structure without targets is unsupervised learning; supervised data pairs each input with its target.",
+  "The model learns from rewards after it acts": "Learning from rewards is reinforcement learning."
+ },
+ "c-basics-backprop-output": {
+  "The model's prediction for a new input": "Predictions come from the forward pass. Backpropagation runs afterwards to get gradients.",
+  "The best learning rate for the next step": "The learning rate is a hyperparameter we set; backpropagation only supplies the gradient.",
+  "How many layers the network should have": "Backpropagation works on a fixed network; it does not design the architecture."
+ },
+ "c-basics-chain-rule": {
+  "The quotient rule": "The quotient rule differentiates a ratio; it does not link the derivatives of nested functions.",
+  "Integration by parts": "Backpropagation differentiates; integration plays no role.",
+  "L'Hôpital's rule": "L'Hôpital's rule evaluates limits of ratios; it has nothing to do with composed layers."
+ },
+ "c-basics-why-gradient": {
+  "They make the forward pass produce outputs": "The forward pass needs only inputs and parameters; gradients are used for updating.",
+  "They count how many examples are misclassified": "That count is an accuracy measure. A gradient is a direction of change of the loss.",
+  "They decide how many units each layer gets": "Layer sizes are fixed design choices, not outputs of differentiation."
+ },
+ "c-basics-filter-pattern": {
+  "One fixed pixel location only": "The filter slides, so it checks every location, not one.",
+  "The brightness of the whole image at once": "A filter sees only a small patch at a time; it is local by design.",
+  "The image's class label": "Labels come at the end of the network; a filter responds to patterns such as edges."
+ },
+ "c-basics-weight-sharing": {
+  "It ignores the colour channels": "Filters usually span all input channels; the saving comes from reuse across positions.",
+  "It processes only every second image": "Every image is processed; the number of weights does not depend on the data seen.",
+  "It stores its weights at lower precision": "Precision changes memory per weight, not the number of weights."
+ },
+ "c-basics-max-pool": {
+  "Replaces every value with the average of the whole map": "Max pooling works on small regions and keeps the maximum, not a global average.",
+  "Doubles its resolution by repeating values": "Pooling reduces resolution; repeating values is upsampling.",
+  "Sorts its values from largest to smallest": "Pooling keeps one value per region in place; it does not reorder the map."
+ },
+ "c-basics-context": {
+  "Each word always means the same thing on its own": "Words like 'bank' change meaning with context, which is why context must be used.",
+  "Earlier words make training slower": "Using context costs computation but it is needed for meaning, not avoided.",
+  "All texts have the same fixed length": "Texts vary in length, which is one reason sequence models are needed at all."
+ },
+ "c-basics-attention-gather": {
+  "Look only at the token directly before it": "That is a very narrow window. Self-attention can look at all positions at once.",
+  "Ignore all the other tokens": "Mixing in other tokens is the whole purpose of attention.",
+  "Change the order of the tokens": "Attention mixes information; it does not reorder the sequence."
+ },
+ "c-basics-word-order": {
+  "A larger vocabulary": "More words do not say where each word is.",
+  "A second softmax": "Another softmax changes the weighting, not knowledge of positions.",
+  "More attention heads": "Extra heads are still order-blind without position information."
+ },
+ "c-basics-generative": {
+  "Only to give each input a class label": "That is a classifier, a discriminative model.",
+  "To compress files with no loss at all": "Generative models capture the data's distribution; exact compression is a different goal.",
+  "To replay the training examples exactly": "Copying training data is memorization. A good generative model produces new samples."
+ },
+ "c-basics-embedding": {
+  "A random ID number given to each item": "An ID carries no meaning. An embedding's position encodes similarity.",
+  "A full-resolution copy of the item": "Embeddings are compact summaries, not copies.",
+  "The final class probability of the item": "Probabilities are outputs for a task; an embedding is a representation that many tasks can use."
+ },
+ "c-basics-bottleneck": {
+  "To make the output bigger than the input": "The output has the same size as the input; it is a reconstruction.",
+  "So it can be trained without any loss": "It is trained with a reconstruction loss that compares output and input.",
+  "To turn it into a classifier": "No labels are used; the goal is a compact representation of the input."
+ },
+ "c-basics-message-passing": {
+  "Nodes with few neighbours are deleted": "The graph structure is kept; only the node representations change.",
+  "All edges are redrawn at random": "Message passing follows the existing edges.",
+  "Every node copies the best-connected node": "Each node combines its own neighbours' messages; there is no single node copied by all."
+ },
+ "c-basics-graph-task": {
+  "A node-level task": "A node-level task gives an answer for each atom, not one for the molecule.",
+  "An edge-level task": "An edge-level task asks about bonds between pairs of atoms.",
+  "Not a graph task at all": "A molecule is naturally a graph of atoms and bonds."
+ },
+ "c-basics-receptive-hops": {
+  "Only its own features": "That is the situation with zero layers; each layer adds neighbours' information.",
+  "Only nodes with the same label": "Messages follow edges, regardless of labels.",
+  "Nodes chosen at random": "Information spreads along the edges, one hop per layer."
+ },
+ "c-basics-maximise-return": {
+  "Only the reward of its next action": "Greedy short-term reward can lose out on larger rewards later.",
+  "The number of actions it takes": "More actions are not a goal in themselves.",
+  "Its accuracy on a labelled dataset": "RL has no labelled dataset; it learns from rewards."
+ },
+ "c-basics-explore": {
+  "Random actions always earn more reward": "Random actions usually earn less reward. The agent takes them to learn what they lead to.",
+  "To end the episode sooner": "Exploration is about learning, not about episode length.",
+  "Because it has stopped learning": "Exploring is part of learning; a frozen agent would not need it."
+ },
+ "c-basics-reward-feedback": {
+  "The agent is told the correct action in every state": "That would be supervised learning; RL only sees rewards.",
+  "The agent gets no feedback at all": "It does get feedback, as rewards, often delayed.",
+  "The agent learns only from a validation set": "Validation sets belong to supervised evaluation, not to how an agent learns."
+ },
+ "c-basics-forward-noise": {
+  "Sharpens the image step by step": "Sharpening is not part of diffusion; the forward process destroys detail.",
+  "Removes noise step by step": "Removing noise is the learned reverse process.",
+  "Compresses it into a class label": "Diffusion keeps image-sized states throughout."
+ },
+ "c-basics-denoise": {
+  "Add more noise at each step": "Adding noise is the fixed forward process; it needs no network.",
+  "Classify the noisy image": "The network predicts noise or a cleaner image, not a label.",
+  "Copy training images exactly": "Copying would be memorization; denoising from fresh noise yields new images."
+ },
+ "c-basics-start-noise": {
+  "From a training image": "Starting from a training image would mostly reproduce it.",
+  "From a blank black image": "A fixed start would give the same result each time; random noise gives variety.",
+  "From the class label alone": "A label can guide the process, but the starting state is still noise."
  }
 };

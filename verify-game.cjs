@@ -9,8 +9,8 @@ for(const file of ["difficulty.js","option-notes.js","slide-map.js","concepts.js
 const engine=vm.runInContext("SR",context);
 const day="2026-12-01",tomorrow=engine.offset(day,1);
 const sample=engine.bank(0);
-assert.equal(sample.length,129);
-assert.equal(new Set(sample.map(q=>q.id)).size,129);
+assert.equal(sample.length,157);
+assert.equal(new Set(sample.map(q=>q.id)).size,157);
 for(let seed=0;seed<1000;seed++){
   const bank=engine.bank(seed);
   for(const q of bank){
@@ -76,7 +76,7 @@ for(const q of sample)assert.ok(!engine.lectureLabel(q.source).startsWith("Lectu
 for(let n=0;n<60;n++){
   const d=engine.offset(day,n),run=engine.start(engine.fresh(),"daily",null,d);
   const levels=run.questions.map(q=>q.difficulty);
-  assert.equal(levels.slice(1,4).join(),"1,2,3",d+" "+levels);
+  assert.equal(levels.slice(0,4).join(),"0,1,2,3",d+" "+levels);
   assert.ok(levels[4]>=2&&run.questions[4].type==="Application",d);
   assert.equal(new Set(run.questions.map(q=>q.id)).size,5);
 }
@@ -271,7 +271,7 @@ for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(engine,
     const id="c-basics-fixture-"+i;
     concepts.push({...q,id});levels[id]=0;
   });
-  assert.equal(sr.bank(0).filter(q=>q.difficulty===0).length,6);
+  assert.equal(sr.bank(0).filter(q=>q.difficulty===0&&q.id.startsWith("c-basics-fixture")).length,6);
   for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(sr,seed,2),ids);
   const climbed=sr.startChallenge(sr.fresh(),77,day).questions;
   assert.equal(climbed.slice(0,4).map(q=>q.difficulty).join(),"0,1,2,3");assert.equal(climbed[4].type,"Application");
@@ -291,4 +291,14 @@ for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(engine,
   const app=fs.readFileSync(path.join(dir,"app.js"),"utf8");
   assert.ok(app.includes('modeButton("basics"')&&app.includes('0:"Basics"'));
 }
-console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
+{
+  const basics=sample.filter(q=>q.difficulty===0),notes=vm.runInContext("optionNotes",context);
+  assert.ok(basics.length>=28);
+  assert.ok(basics.filter(q=>q.topic==="core").length>=7);
+  for(const topic of Object.keys(engine.regions))assert.ok(basics.filter(q=>q.topic===topic).length>=3,topic);
+  for(const q of basics){
+    assert.equal(q.type,"Recall");
+    for(const option of q.options.filter(o=>o!==q.answer))assert.ok(notes[q.id]?.[option],q.id+" lacks a note for "+option);
+  }
+}
+console.log("Passed: 157 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
