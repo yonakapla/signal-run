@@ -210,5 +210,91 @@
     ['conv-back-tap', 'Convolution backward', 'In Σ over t and i of y_t^∇ · ∂(x_{t+i−1} kᵢ)/∂x_j, which kernel index survives for a given t, and why?', 'i = j − t + 1, because only that tap reads x_j', 'i = t − j + 1, because the kernel is flipped first', 'Every i survives, because each tap reads every input', 'i = j, because kernel and input indices always match', 'The term depends on x_j only when t + i − 1 = j. Every other tap is constant in x_j and has zero derivative, so each output passes back y_t^∇ times one kernel weight.']
   ]);
 
+  // Basics: one broad idea per question, for a confident start to every run.
+  add('core', 'Recall', 'intro', [
+    ["basics-loss-purpose", "Loss functions", "What is a loss function for?", "It scores how wrong the predictions are, so training can lower it", "It stores the training data inside the model", "It chooses the network architecture automatically", "It measures how fast the computer runs the model", "Training needs a single number that says how bad the current parameters are. The loss provides it, and optimization searches for parameters that make it small."]
+  ]);
+  add('core', 'Recall', 'intro', [
+    ["basics-why-nonlinear", "Activations", "Why does a neural network put a nonlinear activation between its layers?", "Without it, stacked layers collapse into one linear map", "It makes each training step run faster", "It keeps all the weights positive", "It removes the need for a loss function", "A composition of linear maps is itself linear, so depth would add nothing. A nonlinearity between layers lets the network represent curved decision boundaries and far richer functions."]
+  ]);
+  add('core', 'Recall', 'tools', [
+    ["basics-overfitting", "Generalization", "A model is almost perfect on its training data but poor on new data. What is this called?", "Overfitting", "Underfitting", "Vanishing gradients", "Data augmentation", "The model has learned details specific to its training examples instead of patterns that carry over. The gap between training and held-out performance is the sign of overfitting."]
+  ]);
+  add('core', 'Recall', 'tools', [
+    ["basics-held-out", "Validation", "Why do we keep a validation set apart from the training data?", "To estimate how well the model does on data it has not trained on", "To give the model more examples to learn from", "To make each training step faster", "To store the best weights found so far", "Performance on the training data is optimistic because the model was fitted to it. Held-out data gives an honest estimate and guides choices such as when to stop or which settings to keep."]
+  ]);
+  add('core', 'Recall', 'intro', [
+    ["basics-gradient-step", "Gradient descent", "What does one step of gradient descent do?", "Moves the parameters a small step in the direction that lowers the loss", "Moves the parameters in the direction that raises the loss", "Adds a new layer to the network", "Resets the parameters to new random values", "The gradient points where the loss increases fastest. Subtracting a small multiple of it, the learning rate, nudges every parameter towards a lower loss."]
+  ]);
+  add('core', 'Recall', 'tools', [
+    ["basics-hyperparameter", "Hyperparameters", "Which of these is a hyperparameter rather than a parameter the model learns?", "The learning rate", "A weight in the first layer", "A bias in the output layer", "A value inside a convolution filter", "Hyperparameters are settings we pick ourselves, such as the learning rate, batch size or number of layers. Parameters are the values training adjusts."]
+  ]);
+  add('core', 'Recall', 'intro', [
+    ["basics-supervised", "Learning settings", "What makes a learning task supervised?", "Each training example comes with the target output we want", "A person watches the model while it trains", "The model finds structure in data without any targets", "The model learns from rewards after it acts", "In supervised learning every input is paired with the desired output, such as a class label, and the model learns to map one to the other."]
+  ]);
+  add('grad', 'Recall', 'grad', [
+    ["basics-backprop-output", "Backpropagation", "What does backpropagation compute?", "How the loss changes as each parameter changes, for all parameters at once", "The model's prediction for a new input", "The best learning rate for the next step", "How many layers the network should have", "Backpropagation is an efficient way to get the derivative of one scalar loss with respect to all parameters at once, by reusing intermediate results from the output back to the input."]
+  ]);
+  add('grad', 'Recall', 'grad', [
+    ["basics-chain-rule", "Chain rule", "Which rule from calculus lets backpropagation pass gradients back through many layers?", "The chain rule", "The quotient rule", "Integration by parts", "L'Hôpital's rule", "A network is a composition of functions. The chain rule multiplies the local derivatives along that composition, which is exactly what the backward pass does."]
+  ]);
+  add('grad', 'Recall', 'grad', [
+    ["basics-why-gradient", "Gradients", "Why do we need gradients to train a network?", "They tell each parameter which way to move to reduce the loss", "They make the forward pass produce outputs", "They count how many examples are misclassified", "They decide how many units each layer gets", "With millions of parameters we cannot try changes one by one. The gradient gives, for every parameter at once, the direction in which the loss decreases."]
+  ]);
+  add('conv', 'Recall', 'conv', [
+    ["basics-filter-pattern", "Convolution", "What does a convolutional filter look for as it slides over an image?", "The same small local pattern at every position", "One fixed pixel location only", "The brightness of the whole image at once", "The image's class label", "A filter is a small set of weights applied at every position. Where the local patch matches its pattern, such as an edge, the output is large."]
+  ]);
+  add('conv', 'Recall', 'conv', [
+    ["basics-weight-sharing", "Weight sharing", "Why does a convolutional layer need far fewer weights than a fully connected layer on the same image?", "It reuses one small filter at every position", "It ignores the colour channels", "It processes only every second image", "It stores its weights at lower precision", "A fully connected layer has a separate weight for every input-output pair. A convolution shares one small filter across the image, so its weight count does not grow with image size."]
+  ]);
+  add('conv', 'Recall', 'conv', [
+    ["basics-max-pool", "Pooling", "What does max pooling do to a feature map?", "Shrinks it by keeping the largest value in each small region", "Replaces every value with the average of the whole map", "Doubles its resolution by repeating values", "Sorts its values from largest to smallest", "Taking the maximum over each small window keeps whether a pattern was detected nearby while halving, for example, the width and height."]
+  ]);
+  add('seq', 'Recall', 'seq', [
+    ["basics-context", "Sequences", "Why does a model for text need a way to use the earlier words?", "The meaning of a word depends on the words around it", "Each word always means the same thing on its own", "Earlier words make training slower", "All texts have the same fixed length", "Language is sequential: what a word means and what comes next depend on what came before, so the model must carry information across positions."]
+  ]);
+  add('seq', 'Recall', 'attention', [
+    ["basics-attention-gather", "Self-attention", "What does self-attention let each token do?", "Gather information from every other token, weighted by relevance", "Look only at the token directly before it", "Ignore all the other tokens", "Change the order of the tokens", "Each token computes how relevant every other token is and takes a weighted average of their values, so useful context can come from anywhere in the sequence."]
+  ]);
+  add('seq', 'Recall', 'attention', [
+    ["basics-word-order", "Position encoding", "Self-attention on its own treats its input as an unordered set. What is added so it knows the word order?", "A position encoding for each token", "A larger vocabulary", "A second softmax", "More attention heads", "Shuffling the input of plain self-attention just shuffles its output. Adding a vector that encodes each position gives the model access to order."]
+  ]);
+  add('latent', 'Recall', 'vae', [
+    ["basics-generative", "Generative models", "What does a generative model learn?", "To produce new examples that look like the training data", "Only to give each input a class label", "To compress files with no loss at all", "To replay the training examples exactly", "A generative model learns the distribution of the data well enough to sample fresh examples, such as new faces, that resemble but do not copy its training set."]
+  ]);
+  add('latent', 'Recall', 'rep', [
+    ["basics-embedding", "Embeddings", "What is an embedding?", "A learned vector for an item, placed so that similar items lie close together", "A random ID number given to each item", "A full-resolution copy of the item", "The final class probability of the item", "Embeddings map words, images or nodes to vectors. Training arranges them so that distance reflects similarity, which makes them useful for many tasks."]
+  ]);
+  add('latent', 'Recall', 'vae', [
+    ["basics-bottleneck", "Autoencoders", "An autoencoder squeezes its input through a small middle layer before rebuilding it. Why?", "To force it to keep only the most important information", "To make the output bigger than the input", "So it can be trained without any loss", "To turn it into a classifier", "If the middle layer were as large as the input, the network could simply copy. A narrow bottleneck forces a compressed summary that keeps what matters most."]
+  ]);
+  add('graph', 'Recall', 'graph', [
+    ["basics-message-passing", "Message passing", "In a graph neural network, what happens in one message-passing step?", "Each node updates itself using information from its neighbours", "Nodes with few neighbours are deleted", "All edges are redrawn at random", "Every node copies the best-connected node", "Neighbours send messages along edges, and each node combines them with its own state. Repeating this spreads information through the graph."]
+  ]);
+  add('graph', 'Recall', 'graph', [
+    ["basics-graph-task", "Graph tasks", "Predicting whether a whole molecule is toxic is which kind of graph task?", "A graph-level task", "A node-level task", "An edge-level task", "Not a graph task at all", "The answer concerns the whole molecule, so node representations are pooled into one graph representation before the prediction."]
+  ]);
+  add('graph', 'Recall', 'graph', [
+    ["basics-receptive-hops", "Graph depth", "With more message-passing layers, what can a node's representation depend on?", "Nodes further away in the graph", "Only its own features", "Only nodes with the same label", "Nodes chosen at random", "Each layer adds one hop. After k layers a node has received information from every node within k steps."]
+  ]);
+  add('rl', 'Recall', 'rl', [
+    ["basics-maximise-return", "Return", "What does a reinforcement learning agent try to maximise?", "The total reward it collects over time", "Only the reward of its next action", "The number of actions it takes", "Its accuracy on a labelled dataset", "The agent looks for behaviour that gives the highest total, usually discounted, reward over an episode, even when that means giving up some reward now."]
+  ]);
+  add('rl', 'Recall', 'rl', [
+    ["basics-explore", "Exploration", "Why does an agent sometimes try an action it currently thinks is worse?", "To find out whether it is actually better", "Random actions always earn more reward", "To end the episode sooner", "Because it has stopped learning", "The agent's estimates can be wrong. Trying alternatives now and then, exploration, lets it discover better actions instead of repeating early guesses."]
+  ]);
+  add('rl', 'Recall', 'rl', [
+    ["basics-reward-feedback", "RL feedback", "How does feedback in reinforcement learning differ from supervised learning?", "The agent gets rewards for its actions, not the correct answer for every input", "The agent is told the correct action in every state", "The agent gets no feedback at all", "The agent learns only from a validation set", "A reward says how good an outcome was, not which action would have been best, and it may arrive long after the action that caused it."]
+  ]);
+  add('diff', 'Recall', 'diff', [
+    ["basics-forward-noise", "Forward process", "In a diffusion model, what does the forward process do to an image?", "Adds noise step by step until only noise is left", "Sharpens the image step by step", "Removes noise step by step", "Compresses it into a class label", "The forward process is fixed and needs no learning: repeated small Gaussian noise turns any image into pure noise."]
+  ]);
+  add('diff', 'Recall', 'diff', [
+    ["basics-denoise", "Denoising", "What does the network in a diffusion model learn to do?", "Remove a little noise at each step", "Add more noise at each step", "Classify the noisy image", "Copy training images exactly", "Learning to undo a small amount of noise, applied many times in a row, is enough to turn noise back into a realistic image."]
+  ]);
+  add('diff', 'Recall', 'diff', [
+    ["basics-start-noise", "Sampling", "Where does generating a new image with a diffusion model start?", "From pure random noise", "From a training image", "From a blank black image", "From the class label alone", "Sampling draws fresh Gaussian noise and repeatedly applies the learned denoising step, so each new noise sample leads to a different image."]
+  ]);
+
   globalThis.concepts = concepts;
 })();
