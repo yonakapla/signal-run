@@ -33,6 +33,7 @@ const SR = (() => {
     return out;
   }
   const bank=seed=>[...globalThis.concepts,...globalThis.makeApplications(seed)].map(q=>({...q,difficulty:(globalThis.difficulty||{})[q.id]||2}));
+  const questionIds=new Set(bank(0).map(q=>q.id));
   const defaultExamDay="2026-12-15";
   function fresh(){return {version:1,xp:0,log:[],cards:{},runs:[],active:null,sound:false,examDay:defaultExamDay};}
   function daysBetween(from,to){
@@ -78,7 +79,13 @@ const SR = (() => {
   const dailyGoal=50;
   function todayXp(s,day=dateKey()){return s.log.reduce((n,e)=>e.day===day?n+e.xp:n,0);}
   function cramming(s,day){const left=daysToExam(s,day);return left>=0&&left<=3;}
-  function reviewIds(s,day){return Object.keys(s.cards).filter(id=>s.cards[id].due<=day);}
+  function reviewableCards(s){return Object.entries(s.cards).filter(([id])=>questionIds.has(id));}
+  function reviewIds(s,day){return reviewableCards(s).filter(([,card])=>card.due<=day).map(([id])=>id);}
+  function nextReviewDay(s,day){return reviewableCards(s).map(([,card])=>card.due).filter(due=>due>day).sort()[0];}
+  function setExamDay(s,examDay,today){
+    s.examDay=examDay;
+    if(examDay>=today)for(const [,card] of reviewableCards(s))if(card.due>examDay)card.due=examDay;
+  }
   function mastered(s,id){return (s.cards[id]?.level||0)>=2;}
   function start(s,mode,topic,day=dateKey(),nonce=Date.now()){
     if(s.active)return s.active;
@@ -201,5 +208,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,mastered,start,numeric,check,respond,next,streak};
+  return {lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,nextReviewDay,setExamDay,mastered,start,numeric,check,respond,next,streak};
 })();
