@@ -287,4 +287,8 @@ for(const [seed,ids] of Object.entries(goldenDecks))assert.equal(deckIds(engine,
   const saved={...sr.fresh(),runs:[{mode:"basics",day,score:5,total:5}]};
   assert.ok(restoreState.restore(JSON.parse(JSON.stringify(saved))));
 }
+{
+  const app=fs.readFileSync(path.join(dir,"app.js"),"utf8");
+  assert.ok(app.includes('modeButton("basics"')&&app.includes('0:"Basics"'));
+}
 console.log("Passed: 129 families across 1,000 seeds, 1,000 exam blueprints, 8 sector runs, scoring, duplicate submission, scheduling, streaks and delayed exam grading.");
