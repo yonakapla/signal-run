@@ -10,7 +10,7 @@
   const day=()=>dateKey();
   let s=SR.fresh(),storageProblem=false,saveReadBlocked=false;
   let screen="home",selection=null,finished=null,inspection=null,toastTimer,clockStart=null;
-  const buildRevision="2026-12-02.1";
+  const buildRevision="2026-12-02.2";
   const debugKey="signal-run-debug-v1",debugLimit=100;
   let debugEvents=[];
   try{
