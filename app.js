@@ -110,10 +110,6 @@
   }
   function sectors(){return pageIntro("Sector map","Choose a lecture topic for a five-question run. Progress bars count skills recalled correctly again on a later scheduled day.")+'<div class="sectors">'+Object.keys(regions).map(sectorTile).join("")+'</div>';}
   function sector(t){const [name,subject,art,c]=regions[t],qs=all.filter(q=>q.topic===t);return '<div class="runarea">'+button("sectors","All sectors","textbtn")+'<div class="panel" style="margin-top:12px"><div class="qtag" style="--accent:'+c+'">'+sprite(art,c)+subject+'</div><h1>'+name+'</h1><p class="sub">'+qs.length+' question families · '+masteredCount(t)+' mastered</p><div class="configuration"><button class="primary" data-start="sector" data-topic="'+t+'">'+icon("play",16)+'Launch sector run</button></div></div><div class="panel"><h2>Skills in this sector</h2>'+[...new Set(qs.map(q=>q.skill))].map(esc).join(' · ')+'</div></div>';}
-  function newLayer(){
-    const before=SR.layerProgress({...s,runs:s.runs.slice(0,-1)}).earned,now=SR.layerProgress(s);
-    return now.earned>before?now.latest:null;
-  }
   function lectureLink(layer){const url="https://dlvu.github.io/"+layer.lecture+"/";return '<a href="'+attr(url)+'" target="_blank" rel="noopener">'+esc(SR.lectureLabel(url))+'</a>';}
   function blueprint(current){
     if(!current)return '<p class="muted">All models built.</p>';
@@ -125,8 +121,9 @@
     return '<section class="panel shelf"><h2>Model shelf</h2><p class="muted">Each finished daily expedition adds one layer. '+p.earned+' / '+p.total+' layers.</p>'+(p.built.length?'<div class="built">'+p.built.map(n=>'<span class="chip">'+icon("star",15)+esc(n)+'</span>').join("")+'</div>':'')+blueprint(p.current)+(owned.length?'<ul class="layers">'+owned.map(l=>'<li>'+esc(l.name)+' · '+lectureLink(l)+'</li>').join("")+'</ul>':'')+'</section>';
   }
   function layerLine(r){
-    if(!r.newLayer)return "";
-    return '<div class="newlayer"><p class="medal">'+icon("star",18)+' New layer · '+esc(r.newLayer.name)+' · '+lectureLink(r.newLayer)+'</p>'+blueprint(SR.layerProgress(s).current)+'</div>';
+    const award=r.layerAward;
+    if(!award)return "";
+    return '<div class="newlayer">'+(award.layer?'<p class="medal">'+icon("star",18)+' New layer · '+esc(award.layer.name)+' · '+lectureLink(award.layer)+'</p>':'')+blueprint(award.current)+'</div>';
   }
   function collection(){return pageIntro("Artifact collection","Earn each sector’s artifact by answering one recall, one combination, and one application question correctly there.")+modelShelf()+'<div class="board">'+Object.entries(regions).map(([t,[name,,art,c]])=>{const types=relicTypes(t);return '<article class="archivecard '+(types.size<3?"locked":"")+'">'+sprite(art,c)+'<div><div class="micro" style="color:'+c+'">'+name+'</div><h3>'+relics[t]+'</h3><small>'+(types.size===3?"Collected":(["Recall","Combination","Application"].filter(v=>!types.has(v)).join(" + ")+" remaining"))+'</small></div></article>';}).join("")+'</div><div class="panel" style="margin-top:15px"><div class="spread"><div><h2>Signal tuner patch</h2><p class="muted">'+(s.lab.cleared.length===3?'Collected · all three Gaussian puzzles solved':s.lab.cleared.length+' / 3 Gaussian puzzles solved')+'</p></div>'+button('lab','Open signal lab','smallbtn')+'</div></div>';}
   const metric=(v,label)=>'<div class="metric"><b>'+v+'</b><small>'+label+'</small></div>';
@@ -335,7 +332,7 @@
     const r=SR.next(s,day());
     if(r){
       r.newRelics=Object.keys(regions).filter(t=>relicTypes(t).size===3&&!r.priorRelics?.includes(t));
-      r.newLayer=newLayer();
+      r.layerAward=SR.layerAward(s);
       finished=r;
       s.lastDebrief=r;
     }

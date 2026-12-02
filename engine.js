@@ -86,6 +86,13 @@ const SR = (() => {
     }
     return {earned,total:ladder.length,built,current,latest:earned?ladder[earned-1]:null};
   }
+  // What the most recent finished run earned, kept on that run so a reopened debrief shows that day, not today.
+  function layerAward(s){
+    const last=s.runs.at(-1);
+    if(last?.mode!=="daily")return null;
+    const before=layerProgress({...s,runs:s.runs.slice(0,-1)}),after=layerProgress(s);
+    return {layer:after.earned>before.earned?after.latest:null,current:after.current};
+  }
   const lectureTitles={introduction:"Introduction",tools:"Training tools",backpropagation:"Backpropagation",cnns:"Convolutions",
     sequences:"Sequences",sa:"Attention",vae:"Latent variables",graphs:"Graph networks",diffusion:"Diffusion",
     "lecture05.sequences.annotated.pdf":"Sequences","lecture07.UnsupervisedRepresentation.unannotated.pdf":"Unsupervised representations",
@@ -228,5 +235,5 @@ const SR = (() => {
     while(days.has(d)){n++;d=offset(d,-1);}
     return n;
   }
-  return {models,layerProgress,lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,nextReviewDay,setExamDay,mastered,start,numeric,check,respond,next,streak};
+  return {models,layerProgress,layerAward,lectureLabel,speedBonus,slowAfter,regions,labels,dateKey,offset,hash,rng,shuffle,bank,fresh,startChallenge,challengeCode,parseChallenge,daysToExam,dailyGoal,todayXp,cramming,defaultExamDay,reviewIds,nextReviewDay,setExamDay,mastered,start,numeric,check,respond,next,streak};
 })();
